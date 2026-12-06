@@ -5,6 +5,7 @@ import {
   crearMovimientoClienteWeb, eliminarMovimientoClienteWeb, crearLinkSuscripcionClienteWeb,
 } from '../../../api/client';
 import NavVendedor from '../NavVendedor';
+import { SeccionPaginaPago } from './PaginaPago';
 import '../vendedor.css';
 
 // Panel de clientes de Multidigital "sitio web + correos": embudo por etapas,
@@ -28,7 +29,7 @@ const CONCEPTOS = [
   ['CAMBIO', 'Cambio puntual'], ['CORREO_EXTRA', 'Correo extra'], ['OTRO', 'Otro'],
 ];
 const ETIQUETA_CONCEPTO = Object.fromEntries(CONCEPTOS);
-const MEDIOS = [['TRANSFERENCIA', 'Transferencia'], ['FLOW', 'Flow'], ['EFECTIVO', 'Efectivo'], ['OTRO', 'Otro']];
+const MEDIOS = [['TRANSFERENCIA', 'Transferencia'], ['FLOW', 'Flow'], ['MERCADOPAGO', 'Mercado Pago'], ['EFECTIVO', 'Efectivo'], ['OTRO', 'Otro']];
 const ETIQUETA_MEDIO = Object.fromEntries(MEDIOS);
 const DIAS_ALERTA_SIN_RESPUESTA = 5;
 
@@ -359,6 +360,9 @@ function Ficha({ id, token, onCambioLista, setError }) {
 
       <h3 className="subtitulo-tarjeta">Cuenta</h3>
       <Cuenta cliente={cliente} token={token} onCambio={refrescar} setError={setError} />
+
+      <h3 className="subtitulo-tarjeta" style={{ marginTop: 20 }}>Página de pago (Mercado Pago)</h3>
+      <SeccionPaginaPago key={id} clienteWebId={id} token={token} setError={setError} />
 
       <h3 className="subtitulo-tarjeta" style={{ marginTop: 20 }}>Cobro automático con Flow</h3>
       <SuscripcionFlow cliente={cliente} token={token} onCambio={refrescar} setError={setError} />

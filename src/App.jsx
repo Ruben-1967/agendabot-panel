@@ -35,6 +35,7 @@ import GestionVenta from './pages/vendedor/GestionVenta';
 import ClientesVendedor from './pages/vendedor/admin/Clientes';
 import ExcedenteCitas from './pages/vendedor/admin/ExcedenteCitas';
 import ClientesWeb from './pages/vendedor/admin/ClientesWeb';
+import Pagos from './pages/vendedor/admin/Pagos';
 import CalidadWhatsApp from './pages/vendedor/admin/CalidadWhatsApp';
 import AdminVendedores from './pages/vendedor/admin/AdminVendedores';
 import Leads from './pages/vendedor/admin/Leads';
@@ -150,6 +151,14 @@ function AppRoutes() {
         element={
           <ProtectedRouteVendedorAdmin>
             <ClientesWeb />
+          </ProtectedRouteVendedorAdmin>
+        }
+      />
+      <Route
+        path="/vendedor/admin/pagos"
+        element={
+          <ProtectedRouteVendedorAdmin>
+            <Pagos />
           </ProtectedRouteVendedorAdmin>
         }
       />

@@ -607,4 +607,14 @@ export function crearLinkSuscripcionClienteWeb(token, id, data) {
   return apiFetch(`/admin-vendedores/clientes-web/${id}/link-suscripcion`, { method: 'POST', body: data, token, tipoSesion: 'vendedor' });
 }
 
+// ---------- Páginas de pago por cliente (Mercado Pago, solo Vendedor ADMIN) ----------
+const pagos = (ruta, token, opciones = {}) => apiFetch(`/admin-vendedores/pagos${ruta}`, { ...opciones, token, tipoSesion: 'vendedor' });
+export const fetchPaginasPago = (token) => pagos('', token);
+export const crearPaginaPago = (token, data) => pagos('', token, { method: 'POST', body: data });
+export const actualizarPagos = (token) => pagos('/actualizar', token, { method: 'POST' });
+export const marcarSitioPublicado = (token, id, publicado) => pagos(`/${id}/publicado`, token, { method: 'POST', body: { publicado } });
+export const anularPaginaPago = (token, id) => pagos(`/${id}/anular`, token, { method: 'POST' });
+export const marcarPagoManual = (token, cobroId, data) => pagos(`/cobros/${cobroId}/pago-manual`, token, { method: 'POST', body: data });
+export const deshacerPagoManual = (token, cobroId) => pagos(`/cobros/${cobroId}/pago-manual`, token, { method: 'DELETE' });
+
 export { API_URL };
