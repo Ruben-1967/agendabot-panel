@@ -157,6 +157,7 @@ export function TarjetaPagina({ pagina, token, onCambio, setError, conNombre = f
           <a className="cta-secundaria" href={`https://wa.me/${cliente.telefono}?text=${encodeURIComponent(saludo)}`} target="_blank" rel="noreferrer">Enviar por WhatsApp</a>
         )}
         <a className="cta-secundaria" href={pagina.link} target="_blank" rel="noreferrer">Ver página</a>
+        {pagina.pais === 'CL' && <a className="cta-secundaria" href={`${pagina.link}/contrato`} target="_blank" rel="noreferrer">Ver contrato</a>}
         {hayParte2 && (
           <button
             type="button"
