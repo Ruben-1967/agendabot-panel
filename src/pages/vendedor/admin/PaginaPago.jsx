@@ -239,7 +239,7 @@ export function FormNuevaPagina({ clientes, clienteWebId, montos, token, onCambi
         <label>Plazo parte 1 (días)<input type="number" min="0" max="60" value={diasPlazo} onChange={(e) => setDiasPlazo(e.target.value)} /></label>
       </div>
       <p className="texto-ayuda" style={{ marginBottom: 12 }}>
-        Montos finales que se cobran. Pon 0 para no incluir un cobro. La mensualidad se cobra por primera vez un mes después de que el cliente la active.
+        Montos finales que se cobran. Pon 0 para no incluir un cobro. La mensualidad se cobra por primera vez un mes después del primer pago inicial, aunque el cliente la active más tarde.
       </p>
       <button className="cta-primaria" type="submit" disabled={creando}>{creando ? 'Creando…' : 'Crear página de pago'}</button>
     </form>
