@@ -613,6 +613,7 @@ export const fetchPaginasPago = (token) => pagos('', token);
 export const crearPaginaPago = (token, data) => pagos('', token, { method: 'POST', body: data });
 export const actualizarPagos = (token) => pagos('/actualizar', token, { method: 'POST' });
 export const marcarSitioPublicado = (token, id, publicado) => pagos(`/${id}/publicado`, token, { method: 'POST', body: { publicado } });
+export const marcarContratoPorFuera = (token, id, aceptado) => pagos(`/${id}/contrato`, token, { method: 'POST', body: { aceptado } });
 export const anularPaginaPago = (token, id) => pagos(`/${id}/anular`, token, { method: 'POST' });
 export const marcarPagoManual = (token, cobroId, data) => pagos(`/cobros/${cobroId}/pago-manual`, token, { method: 'POST', body: data });
 export const deshacerPagoManual = (token, cobroId) => pagos(`/cobros/${cobroId}/pago-manual`, token, { method: 'DELETE' });

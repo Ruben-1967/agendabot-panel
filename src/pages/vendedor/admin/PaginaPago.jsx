@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   fetchPaginasPago, crearPaginaPago, marcarSitioPublicado, anularPaginaPago, marcarPagoManual, deshacerPagoManual,
+  marcarContratoPorFuera,
 } from '../../../api/client';
 
 // Página de pago por cliente (pago inicial en 2 partes + mensualidad, con Mercado Pago):
@@ -68,6 +69,31 @@ export function TarjetaPagina({ pagina, token, onCambio, setError, conNombre = f
         <p>
           <strong>{cliente.negocio}</strong>{cliente.contactoNombre ? ` · ${cliente.contactoNombre}` : ''}
           {pagina.conAtraso && <> <span className="badge-cw-rojo">Atrasado {pagina.diasMora > 0 ? `${pagina.diasMora} d` : 'hoy'}</span></>}
+        </p>
+      )}
+      {pagina.pais === 'CL' && (
+        <p className="texto-ayuda" style={{ margin: '0 0 8px' }}>
+          {!pagina.contrato && (
+            <>
+              <span className="badge-cw-ambar">Contrato sin aceptar</span>{' '}
+              <button type="button" className="btn-link" disabled={ocupado} onClick={() => hacer(() => marcarContratoPorFuera(token, pagina.id, true), '¿Ya firmó el contrato o lo aceptó por WhatsApp o correo? Se habilitan los botones de pago.')}>
+                Lo aceptó por fuera
+              </button>
+            </>
+          )}
+          {pagina.contrato?.version === 'por-fuera' && (
+            <>
+              <span className="badge-cw-verde">Contrato aceptado por fuera</span> {fecha(pagina.contrato.aceptadoEn)}{' '}
+              <button type="button" className="btn-link" disabled={ocupado} onClick={() => hacer(() => marcarContratoPorFuera(token, pagina.id, false), '¿Quitar la marca de contrato aceptado?')}>
+                Deshacer
+              </button>
+            </>
+          )}
+          {pagina.contrato && pagina.contrato.version !== 'por-fuera' && (
+            <>
+              <span className="badge-cw-verde">Contrato aceptado</span> {fecha(pagina.contrato.aceptadoEn)} · {pagina.contrato.nombre} · {pagina.contrato.razonSocial} · RUT {pagina.contrato.rut} · {pagina.contrato.email} · {pagina.contrato.domicilio} · {pagina.contrato.version}
+            </>
+          )}
         </p>
       )}
       <div className="cw-tabla-scroll">
