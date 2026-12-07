@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   fetchPaginasPago, crearPaginaPago, marcarSitioPublicado, anularPaginaPago, marcarPagoManual, deshacerPagoManual,
-  marcarContratoPorFuera,
+  marcarContratoPorFuera, guardarDatosContrato,
 } from '../../../api/client';
 
 // Página de pago por cliente (pago inicial en 2 partes + mensualidad, con Mercado Pago):
@@ -33,9 +33,14 @@ function detalle(c) {
   return '';
 }
 
+const CAMPOS_CONTRATO = [
+  ['razonSocial', 'Nombre o razón social'], ['rut', 'RUT'], ['domicilio', 'Domicilio'], ['email', 'Correo'], ['nombre', 'Quién acepta'],
+];
+
 export function TarjetaPagina({ pagina, token, onCambio, setError, conNombre = false }) {
   const [copiado, setCopiado] = useState(false);
   const [ocupado, setOcupado] = useState(false);
+  const [datos, setDatos] = useState(null); // datos del contrato en edición
   const { cliente } = pagina;
 
   async function hacer(accion, confirmacion) {
@@ -78,6 +83,9 @@ export function TarjetaPagina({ pagina, token, onCambio, setError, conNombre = f
               <span className="badge-cw-ambar">Contrato sin aceptar</span>{' '}
               <button type="button" className="btn-link" disabled={ocupado} onClick={() => hacer(() => marcarContratoPorFuera(token, pagina.id, true), '¿Ya firmó el contrato o lo aceptó por WhatsApp o correo? Se habilitan los botones de pago.')}>
                 Lo aceptó por fuera
+              </button>{' '}
+              <button type="button" className="btn-link" onClick={() => setDatos(datos ? null : pagina.datosContrato)}>
+                {datos ? 'Cerrar' : 'Rellenar sus datos'}
               </button>
             </>
           )}
@@ -95,6 +103,20 @@ export function TarjetaPagina({ pagina, token, onCambio, setError, conNombre = f
             </>
           )}
         </p>
+      )}
+      {datos && !pagina.contrato && (
+        <form
+          className="form-vendedor cw-form"
+          onSubmit={(e) => { e.preventDefault(); hacer(async () => { await guardarDatosContrato(token, pagina.id, datos); setDatos(null); }); }}
+        >
+          <div className="cw-grilla">
+            {CAMPOS_CONTRATO.map(([campo, etiqueta]) => (
+              <label key={campo}>{etiqueta}<input value={datos[campo]} onChange={(e) => setDatos({ ...datos, [campo]: e.target.value })} /></label>
+            ))}
+          </div>
+          <p className="texto-ayuda" style={{ marginBottom: 12 }}>El cliente los verá escritos en su página y puede corregirlos antes de aceptar.</p>
+          <button className="cta-primaria" type="submit" disabled={ocupado}>Guardar datos</button>
+        </form>
       )}
       <div className="cw-tabla-scroll">
         <table className="tabla-admin-vendedor">
