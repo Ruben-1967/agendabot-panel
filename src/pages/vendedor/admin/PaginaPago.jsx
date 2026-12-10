@@ -33,6 +33,21 @@ function detalle(c) {
   return '';
 }
 
+const hoyChile = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago' }).format(new Date());
+
+// Pregunta qué día se hizo la transferencia (por defecto hoy); null si cancela o no es válida.
+function pedirFechaPago() {
+  const hoy = hoyChile();
+  const texto = window.prompt('¿Qué día hizo la transferencia? (AAAA-MM-DD)', hoy);
+  if (texto === null) return null;
+  const dia = texto.trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dia) || dia > hoy) {
+    window.alert('Fecha no válida: escríbela como AAAA-MM-DD y que no sea futura.');
+    return null;
+  }
+  return dia;
+}
+
 const CAMPOS_CONTRATO = [
   ['razonSocial', 'Nombre o razón social'], ['rut', 'RUT'], ['domicilio', 'Domicilio'], ['email', 'Correo'], ['nombre', 'Quién acepta'],
 ];
@@ -135,12 +150,15 @@ export function TarjetaPagina({ pagina, token, onCambio, setError, conNombre = f
                       type="button"
                       className="btn-link"
                       disabled={ocupado}
-                      onClick={() => hacer(
-                        () => marcarPagoManual(token, c.id, { medio: 'TRANSFERENCIA' }),
-                        c.tipo === 'MENSUAL'
-                          ? '¿Este cliente ya paga la mensualidad por fuera de esta página?'
-                          : `¿Marcar ${plata(c.monto, pagina.pais)} como pagado por transferencia?`,
-                      )}
+                      onClick={() => {
+                        if (c.tipo === 'MENSUAL') {
+                          hacer(() => marcarPagoManual(token, c.id, { medio: 'TRANSFERENCIA' }), '¿Este cliente ya paga la mensualidad por fuera de esta página?');
+                          return;
+                        }
+                        // La fecha real de la transferencia decide cuándo se cobra por primera vez la mensualidad.
+                        const dia = pedirFechaPago();
+                        if (dia) hacer(() => marcarPagoManual(token, c.id, { medio: 'TRANSFERENCIA', fecha: dia }), `¿Marcar ${plata(c.monto, pagina.pais)} como pagado por transferencia el ${dia}?`);
+                      }}
                     >
                       {c.tipo === 'MENSUAL' ? 'Paga por fuera' : 'Pagó por transferencia'}
                     </button>

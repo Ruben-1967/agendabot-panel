@@ -78,21 +78,26 @@ function FormDatos({ cliente, onGuardar, guardando }) {
         <label>Correo<input type="email" {...campo('email')} /></label>
         <label>Comuna / ciudad<input {...campo('comuna')} /></label>
         <label>Dominio<input {...campo('dominio')} placeholder="tunegocio.cl" /></label>
-        <label>Link de la muestra<input {...campo('linkMuestra')} placeholder="https://muestras.multidigital.cl/…" /></label>
-        <label>Plan
-          <select {...campo('plan')}>
-            <option value="">— Sin definir —</option>
-            <option value="MENSUAL">Mensual ($9.900 + IVA)</option>
-            <option value="ANUAL">Anual ($95.000 + IVA)</option>
-          </select>
-        </label>
       </div>
-      <label>Condiciones acordadas
-        <textarea className="cw-textarea" rows={2} {...campo('condiciones')} placeholder="Ej.: hosting con 50% el 1er año (promo octubre); paga 50% al inicio y 50% al publicar" />
-      </label>
-      <label>Notas
-        <textarea className="cw-textarea" rows={2} {...campo('notas')} />
-      </label>
+      <details style={{ marginBottom: 12 }}>
+        <summary className="btn-link" style={{ cursor: 'pointer' }}>Más datos (muestra, plan, condiciones, notas)</summary>
+        <div className="cw-grilla" style={{ marginTop: 8 }}>
+          <label>Link de la muestra<input {...campo('linkMuestra')} placeholder="https://muestras.multidigital.cl/…" /></label>
+          <label>Plan
+            <select {...campo('plan')}>
+              <option value="">— Sin definir —</option>
+              <option value="MENSUAL">Mensual ($9.900 + IVA)</option>
+              <option value="ANUAL">Anual ($95.000 + IVA)</option>
+            </select>
+          </label>
+        </div>
+        <label>Condiciones acordadas
+          <textarea className="cw-textarea" rows={2} {...campo('condiciones')} placeholder="Ej.: hosting con 50% el 1er año (promo octubre); paga 50% al inicio y 50% al publicar" />
+        </label>
+        <label>Notas
+          <textarea className="cw-textarea" rows={2} {...campo('notas')} />
+        </label>
+      </details>
       <button className="cta-primaria" type="submit" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar datos'}</button>
     </form>
   );
@@ -337,6 +342,7 @@ function Ficha({ id, token, onCambioLista, setError }) {
           <button key={e.clave} type="button" className={`pestana-filtro ${cliente.etapa === e.clave ? 'activa' : ''}`} onClick={() => cambiarEtapa(e.clave)}>{e.etiqueta}</button>
         ))}
       </div>
+      <p className="texto-ayuda" style={{ marginBottom: 8 }}>La etapa avanza sola cuando el cliente paga (cuota inicial → Abono; todas las cuotas o mensualidad activa → Activo). Solo cámbiala a mano si hace falta.</p>
       <p className="texto-ayuda" style={{ marginBottom: 16 }}>
         Creado {formatFecha(cliente.creadoEn)}{cliente.origen === 'BOT' ? ' por el bot de WhatsApp' : ''}
         {cliente.fechaEjemplo ? ` · ejemplo enviado ${formatFecha(cliente.fechaEjemplo)}` : ''}
@@ -358,20 +364,36 @@ function Ficha({ id, token, onCambioLista, setError }) {
         </p>
       )}
 
-      <h3 className="subtitulo-tarjeta">Cuenta</h3>
-      <Cuenta cliente={cliente} token={token} onCambio={refrescar} setError={setError} />
-
-      <h3 className="subtitulo-tarjeta" style={{ marginTop: 20 }}>Página de pago (Mercado Pago)</h3>
+      <h3 className="subtitulo-tarjeta">Pagos</h3>
       <SeccionPaginaPago key={id} clienteWebId={id} token={token} setError={setError} />
 
-      <h3 className="subtitulo-tarjeta" style={{ marginTop: 20 }}>Cobro automático con Flow</h3>
-      <SuscripcionFlow cliente={cliente} token={token} onCambio={refrescar} setError={setError} />
+      {/* Flow ya no se ofrece a clientes nuevos (cierre de la cuenta, 26-nov): solo se ve si el cliente tiene una suscripción vigente. */}
+      {cliente.suscripcion && cliente.suscripcion.estado !== 'CANCELADA' && (
+        <>
+          <h3 className="subtitulo-tarjeta" style={{ marginTop: 20 }}>Cobro con Flow (anterior)</h3>
+          <SuscripcionFlow cliente={cliente} token={token} onCambio={refrescar} setError={setError} />
+        </>
+      )}
 
       <h3 className="subtitulo-tarjeta" style={{ marginTop: 20 }}>Datos</h3>
       {aviso && <p className="aviso-guardado">{aviso}</p>}
       {/* Sin key por actualizadoEn: si se remontara en cada recarga de la ficha, se
           perdería lo escrito y no guardado al cambiar etapa o agregar un pago. */}
       <FormDatos cliente={cliente} onGuardar={guardarDatos} guardando={guardando} />
+
+      <details style={{ marginTop: 20 }}>
+        <summary className="btn-link" style={{ cursor: 'pointer' }}>Historial contable (avanzado)</summary>
+        <p className="texto-ayuda" style={{ margin: '8px 0 12px' }}>
+          Registro de cargos y pagos de la ficha. Los pagos de la página de pago se anotan solos aquí; no hace falta tocarlo. Un pago anotado dos veces (por ejemplo, a mano y por la página) se corrige con «Eliminar» en la fila repetida.
+        </p>
+        <Cuenta cliente={cliente} token={token} onCambio={refrescar} setError={setError} />
+        {!(cliente.suscripcion && cliente.suscripcion.estado !== 'CANCELADA') && (
+          <details style={{ marginTop: 16 }}>
+            <summary className="btn-link" style={{ cursor: 'pointer' }}>Crear un link de cobro con Flow</summary>
+            <SuscripcionFlow cliente={cliente} token={token} onCambio={refrescar} setError={setError} />
+          </details>
+        )}
+      </details>
 
       <button type="button" className="cta-secundaria cw-eliminar" onClick={eliminar}>Eliminar ficha</button>
     </div>
@@ -471,7 +493,7 @@ export default function ClientesWeb() {
         <p className="vendedor-eyebrow">Multidigital · sitio web + correos</p>
         <h1>Clientes Web</h1>
         <p className="texto-ayuda">
-          Embudo de interesados y clientes, sus pagos y abonos, y el cobro automático con Flow. Los pagos de Flow se registran solos; las transferencias y abonos los anotas en cada ficha.
+          Interesados y clientes, con sus pagos y datos. Los pagos de la página de pago se registran solos y la etapa avanza sola; las transferencias las marcas en «Pagos» de cada ficha.
         </p>
 
         <div className="kpi-vendedor">
