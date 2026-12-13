@@ -37,6 +37,17 @@ function formatFecha(iso) {
   if (!iso) return '—';
   return new Date(iso).toLocaleDateString('es-CL', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'America/Santiago' });
 }
+// "Demo creada" en la tarjeta (2026-12-13): fecha corta, sin año, para que el chip quepa en el celular.
+function fechaCorta(iso) {
+  return new Date(iso).toLocaleDateString('es-CL', { day: 'numeric', month: 'short', timeZone: 'America/Santiago' });
+}
+function chipDemo(demo) {
+  if (!demo) return null;
+  const titulo = `Asistente ${demo.clave} · creado ${formatFecha(demo.creadaEn)}${demo.venceEn ? ` · vence ${formatFecha(demo.venceEn)}` : ''}`;
+  return demo.vencida
+    ? <span className="badge-cw-gris" title={titulo}>Demo vencida</span>
+    : <span className="badge-cw-verde" title={titulo}>Demo creada · {fechaCorta(demo.creadaEn)}</span>;
+}
 function formatoCLP(n) {
   return `$${Math.round(n || 0).toLocaleString('es-CL')}`;
 }
@@ -543,6 +554,7 @@ export default function ClientesWeb() {
                       <span className={`badge-cw-etapa etapa-${c.etapa.toLowerCase()}`}>{ETIQUETA_ETAPA[c.etapa]}</span>
                       {c.origen === 'BOT' && <span className="badge-cw-gris" title="Llegó por el bot de WhatsApp">Vía bot</span>}
                       {c.anuncioOrigen && <span className="badge-cw-gris" title={c.anuncioOrigen.titulo || 'Anuncio de WhatsApp'}>Vía anuncio</span>}
+                      {chipDemo(c.demo)}
                       {flow && <span className={flow.clase}>{flow.texto}</span>}
                       {faltanDatos(c) && <span className="badge-cw-rojo" title="Sin estos datos no se puede preparar el ejemplo">Falta: {c.datosFaltantes.join(', ')}</span>}
                       {dias !== null && dias >= DIAS_ALERTA_SIN_RESPUESTA && <span className="badge-cw-rojo">{dias} días sin respuesta</span>}
