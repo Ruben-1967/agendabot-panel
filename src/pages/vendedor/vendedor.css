@@ -703,6 +703,8 @@
 .badge-cw-ambar { background: #FCF0D0; color: #8A6416; }
 .badge-cw-rojo { background: var(--red-soft); color: var(--red); }
 .badge-cw-gris { background: #EEF2F0; color: var(--muted); }
+.cw-chip-link { text-decoration: none; cursor: pointer; }
+.cw-chip-link:hover, .cw-chip-link:focus-visible { text-decoration: underline; }
 .badge-cw-etapa { background: #E6ECF3; color: #14263B; }
 .badge-cw-etapa.etapa-activo { background: var(--teal); color: #fff; }
 .badge-cw-etapa.etapa-abono { background: var(--brass-soft); color: #7A5520; }

@@ -38,12 +38,27 @@ function formatFecha(iso) {
   return new Date(iso).toLocaleDateString('es-CL', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'America/Santiago' });
 }
 // "Demo creada" en la tarjeta (2026-12-13). Las fechas quedan solo en el texto al pasar el mouse.
-function chipDemo(demo) {
+// Si la ficha tiene "Link de la muestra", el chip abre la muestra en otra pestaña sin abrir la ficha.
+function chipDemo(demo, linkMuestra) {
   if (!demo) return null;
   const titulo = `Asistente ${demo.clave} · creado ${formatFecha(demo.creadaEn)}${demo.venceEn ? ` · vence ${formatFecha(demo.venceEn)}` : ''}`;
-  return demo.vencida
-    ? <span className="badge-cw-gris" title={titulo}>Demo vencida</span>
-    : <span className="badge-cw-verde" title={titulo}>Demo creada</span>;
+  const clase = demo.vencida ? 'badge-cw-gris' : 'badge-cw-verde';
+  const texto = demo.vencida ? 'Demo vencida' : 'Demo creada';
+  const link = typeof linkMuestra === 'string' && /^https:\/\//.test(linkMuestra.trim()) ? linkMuestra.trim() : null;
+  if (!link) return <span className={clase} title={titulo}>{texto}</span>;
+  return (
+    <a
+      className={`${clase} cw-chip-link`}
+      href={link}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={`Abrir la muestra · ${titulo}`}
+      onClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => e.stopPropagation()}
+    >
+      {texto} ↗
+    </a>
+  );
 }
 function formatoCLP(n) {
   return `$${Math.round(n || 0).toLocaleString('es-CL')}`;
@@ -551,7 +566,7 @@ export default function ClientesWeb() {
                       <span className={`badge-cw-etapa etapa-${c.etapa.toLowerCase()}`}>{ETIQUETA_ETAPA[c.etapa]}</span>
                       {c.origen === 'BOT' && <span className="badge-cw-gris" title="Llegó por el bot de WhatsApp">Vía bot</span>}
                       {c.anuncioOrigen && <span className="badge-cw-gris" title={c.anuncioOrigen.titulo || 'Anuncio de WhatsApp'}>Vía anuncio</span>}
-                      {chipDemo(c.demo)}
+                      {chipDemo(c.demo, c.linkMuestra)}
                       {flow && <span className={flow.clase}>{flow.texto}</span>}
                       {faltanDatos(c) && <span className="badge-cw-rojo" title="Sin estos datos no se puede preparar el ejemplo">Falta: {c.datosFaltantes.join(', ')}</span>}
                       {dias !== null && dias >= DIAS_ALERTA_SIN_RESPUESTA && <span className="badge-cw-rojo">{dias} días sin respuesta</span>}
