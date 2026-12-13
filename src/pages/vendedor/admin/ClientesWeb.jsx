@@ -37,16 +37,13 @@ function formatFecha(iso) {
   if (!iso) return '—';
   return new Date(iso).toLocaleDateString('es-CL', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'America/Santiago' });
 }
-// "Demo creada" en la tarjeta (2026-12-13): fecha corta, sin año, para que el chip quepa en el celular.
-function fechaCorta(iso) {
-  return new Date(iso).toLocaleDateString('es-CL', { day: 'numeric', month: 'short', timeZone: 'America/Santiago' });
-}
+// "Demo creada" en la tarjeta (2026-12-13). Las fechas quedan solo en el texto al pasar el mouse.
 function chipDemo(demo) {
   if (!demo) return null;
   const titulo = `Asistente ${demo.clave} · creado ${formatFecha(demo.creadaEn)}${demo.venceEn ? ` · vence ${formatFecha(demo.venceEn)}` : ''}`;
   return demo.vencida
     ? <span className="badge-cw-gris" title={titulo}>Demo vencida</span>
-    : <span className="badge-cw-verde" title={titulo}>Demo creada · {fechaCorta(demo.creadaEn)}</span>;
+    : <span className="badge-cw-verde" title={titulo}>Demo creada</span>;
 }
 function formatoCLP(n) {
   return `$${Math.round(n || 0).toLocaleString('es-CL')}`;
