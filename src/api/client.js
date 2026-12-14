@@ -607,6 +607,17 @@ export function crearLinkSuscripcionClienteWeb(token, id, data) {
   return apiFetch(`/admin-vendedores/clientes-web/${id}/link-suscripcion`, { method: 'POST', body: data, token, tipoSesion: 'vendedor' });
 }
 
+// Botón "Aprobar y enviar" (2026-12-14): correo con la demo y seguimientos por correo.
+export function fetchEnvioDemoClienteWeb(token, id) {
+  return apiFetch(`/admin-vendedores/clientes-web/${id}/envio-demo`, { token, tipoSesion: 'vendedor' });
+}
+export function enviarDemoClienteWeb(token, id, data) {
+  return apiFetch(`/admin-vendedores/clientes-web/${id}/envio-demo`, { method: 'POST', body: data, token, tipoSesion: 'vendedor' });
+}
+export function detenerSeguimientosClienteWeb(token, id) {
+  return apiFetch(`/admin-vendedores/clientes-web/${id}/envio-demo/detener-seguimientos`, { method: 'POST', body: {}, token, tipoSesion: 'vendedor' });
+}
+
 // ---------- Páginas de pago por cliente (Mercado Pago, solo Vendedor ADMIN) ----------
 const pagos = (ruta, token, opciones = {}) => apiFetch(`/admin-vendedores/pagos${ruta}`, { ...opciones, token, tipoSesion: 'vendedor' });
 export const fetchPaginasPago = (token) => pagos('', token);

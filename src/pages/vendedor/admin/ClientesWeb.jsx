@@ -3,6 +3,7 @@ import { useVendedorAuth } from '../../../context/VendedorAuthContext';
 import {
   fetchClientesWeb, fetchClienteWeb, crearClienteWeb, actualizarClienteWeb, eliminarClienteWeb,
   crearMovimientoClienteWeb, eliminarMovimientoClienteWeb, crearLinkSuscripcionClienteWeb,
+  fetchEnvioDemoClienteWeb, enviarDemoClienteWeb, detenerSeguimientosClienteWeb,
 } from '../../../api/client';
 import NavVendedor from '../NavVendedor';
 import { SeccionPaginaPago } from './PaginaPago';
@@ -305,6 +306,158 @@ function SuscripcionFlow({ cliente, token, onCambio, setError }) {
   );
 }
 
+// ---------- Ficha: enviar la demo por correo (botón "Aprobar y enviar", 2026-12-14) ----------
+// Backend: src/lib/envioDemoCorreo.js. Por ahora solo correo. Nada sale sin apretar el botón;
+// "Enviar prueba" manda el mismo correo solo al correo de prueba, sin tocar la ficha.
+const NOMBRE_ENVIO = { DEMO: 'Correo con la demo', SEGUIMIENTO_3D: 'Seguimiento 3 días', SEGUIMIENTO_7D: 'Seguimiento 7 días' };
+const ESTADO_ENVIO = {
+  ENVIADO: ['Enviado', 'badge-cw-verde'], PROGRAMADO: ['Programado', 'badge-cw-ambar'], CANCELADO: ['Cancelado', 'badge-cw-gris'],
+  FALLIDO: ['Falló', 'badge-cw-rojo'], PRUEBA: ['Prueba', 'badge-cw-gris'],
+};
+const CLAVE_CORREO_PRUEBA = 'cw-correo-prueba-demo';
+function formatFechaHora(iso) {
+  if (!iso) return '';
+  return new Date(iso).toLocaleString('es-CL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'America/Santiago' });
+}
+
+function EnvioDemo({ cliente, token, onCambio, setError }) {
+  const [estado, setEstado] = useState(null);
+  const [errorCarga, setErrorCarga] = useState('');
+  const [asunto, setAsunto] = useState('');
+  const [texto, setTexto] = useState('');
+  const [editado, setEditado] = useState(false);
+  const [seguimientos, setSeguimientos] = useState(true);
+  const [reenviar, setReenviar] = useState(false);
+  const [correoPrueba, setCorreoPrueba] = useState(() => localStorage.getItem(CLAVE_CORREO_PRUEBA) || '');
+  const [enviando, setEnviando] = useState('');
+  const [aviso, setAviso] = useState('');
+
+  async function cargar({ conBorrador } = {}) {
+    try {
+      const e = await fetchEnvioDemoClienteWeb(token, cliente.id);
+      setEstado(e);
+      setErrorCarga('');
+      if (conBorrador) {
+        setAsunto(e.borrador.asunto);
+        setTexto(e.borrador.texto);
+        setEditado(false);
+      }
+    } catch (err) {
+      setErrorCarga(err.message);
+    }
+  }
+  // Si cambian los datos de la ficha (correo, link, nombre), se rehace el borrador, salvo que ya lo hayas editado.
+  useEffect(() => { cargar({ conBorrador: !editado }); }, [cliente.id, cliente.email, cliente.linkMuestra, cliente.contactoNombre, cliente.negocio, cliente.comuna]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function enviar(prueba) {
+    setError('');
+    setAviso('');
+    if (prueba) {
+      if (!correoPrueba.trim()) { setError('Escribe el correo de prueba.'); return; }
+      localStorage.setItem(CLAVE_CORREO_PRUEBA, correoPrueba.trim());
+    } else {
+      const extra = seguimientos ? '\n\nQuedarán programados los seguimientos por correo a los 3 y 7 días.' : '';
+      if (!window.confirm(`¿Enviar el correo con la demo a ${cliente.email}?${extra}\n\nLa ficha pasa a «Ejemplo enviado».`)) return;
+    }
+    setEnviando(prueba ? 'prueba' : 'real');
+    try {
+      await enviarDemoClienteWeb(token, cliente.id, {
+        asunto, texto, programarSeguimientos: seguimientos, prueba, destinoPrueba: prueba ? correoPrueba.trim() : undefined, reenviar,
+      });
+      setAviso(prueba ? `Prueba enviada a ${correoPrueba.trim()}` : `Correo enviado a ${cliente.email}`);
+      setReenviar(false);
+      await cargar();
+      if (!prueba) await onCambio();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setEnviando('');
+    }
+  }
+
+  async function detener() {
+    if (!window.confirm('¿Detener los seguimientos por correo que quedan programados?')) return;
+    setError('');
+    try {
+      await detenerSeguimientosClienteWeb(token, cliente.id);
+      await cargar();
+      await onCambio();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  if (errorCarga) return <p className="texto-ayuda">No se pudo cargar el envío de la demo: {errorCarga}</p>;
+  if (!estado) return <p className="texto-ayuda">Cargando…</p>;
+  const { faltan, yaEnviada, seguimientosProgramados, envios } = estado;
+  const bloqueado = faltan.length > 0 || (yaEnviada && !reenviar);
+
+  return (
+    <div className="form-vendedor cw-form">
+      <p className="texto-ayuda" style={{ marginBottom: 12 }}>
+        Revisa el correo, ajusta el párrafo de lo que hace el sitio y apriétalo cuando esté listo. Sale desde noreply@multidigital.cl y las respuestas llegan a contacto@multidigital.cl.
+      </p>
+      {faltan.length > 0 && (
+        <p className="login-error">Para enviar falta en la ficha: {faltan.join(' y ')}. Complétalo en «Datos».</p>
+      )}
+      <label>Para<input value={cliente.email || ''} readOnly placeholder="Sin correo en la ficha" /></label>
+      <label>Asunto<input value={asunto} onChange={(e) => { setAsunto(e.target.value); setEditado(true); }} /></label>
+      <label>Correo
+        <textarea className="cw-textarea" rows={16} value={texto} onChange={(e) => { setTexto(e.target.value); setEditado(true); }} />
+      </label>
+      {editado && (
+        <button type="button" className="btn-link" style={{ marginBottom: 12 }} onClick={() => cargar({ conBorrador: true })}>Volver al borrador original</button>
+      )}
+      <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        <input type="checkbox" checked={seguimientos} onChange={(e) => setSeguimientos(e.target.checked)} style={{ width: 'auto' }} />
+        Programar seguimientos por correo a los 3 y 7 días (se cancelan si escribe por WhatsApp o si la ficha sale de «Ejemplo enviado» / «En espera»)
+      </label>
+      {yaEnviada && (
+        <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <input type="checkbox" checked={reenviar} onChange={(e) => setReenviar(e.target.checked)} style={{ width: 'auto' }} />
+          Ya se le envió la demo: marcar para enviarla otra vez
+        </label>
+      )}
+      {aviso && <p className="aviso-guardado">{aviso}</p>}
+      <div className="cw-acciones" style={{ alignItems: 'flex-end' }}>
+        <button type="button" className="cta-primaria" disabled={bloqueado || !!enviando} onClick={() => enviar(false)}>
+          {enviando === 'real' ? 'Enviando…' : `Aprobar y enviar${cliente.email ? ` a ${cliente.email}` : ''}`}
+        </button>
+        <label style={{ flex: '1 1 220px', marginBottom: 0 }}>Correo de prueba
+          <input type="email" value={correoPrueba} onChange={(e) => setCorreoPrueba(e.target.value)} placeholder="tu correo" />
+        </label>
+        <button type="button" className="cta-secundaria" disabled={!!enviando || !cliente.linkMuestra} onClick={() => enviar(true)}>
+          {enviando === 'prueba' ? 'Enviando…' : 'Enviar prueba'}
+        </button>
+      </div>
+
+      {envios.length > 0 && (
+        <div className="cw-tabla-scroll" style={{ marginTop: 16 }}>
+          <table className="tabla-admin-vendedor">
+            <thead><tr><th>Correo</th><th>Estado</th><th>Fecha</th><th>Detalle</th></tr></thead>
+            <tbody>
+              {envios.map((e) => {
+                const [etiqueta, clase] = ESTADO_ENVIO[e.estado] || [e.estado, 'badge-cw-gris'];
+                return (
+                  <tr key={e.id}>
+                    <td>{NOMBRE_ENVIO[e.tipo] || e.tipo}</td>
+                    <td><span className={clase}>{etiqueta}</span></td>
+                    <td>{formatFechaHora(e.enviadoEn || e.programadoPara || e.canceladoEn || e.creadoEn)}</td>
+                    <td className="texto-muted">{e.motivoCancelacion || e.error || e.destino}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {seguimientosProgramados > 0 && (
+        <button type="button" className="cta-secundaria" style={{ marginTop: 12 }} onClick={detener}>Detener seguimientos</button>
+      )}
+    </div>
+  );
+}
+
 // ---------- Ficha completa (expandida) ----------
 function Ficha({ id, token, onCambioLista, setError }) {
   const [cliente, setCliente] = useState(null);
@@ -387,7 +540,14 @@ function Ficha({ id, token, onCambioLista, setError }) {
         </p>
       )}
 
-      <h3 className="subtitulo-tarjeta">Pagos</h3>
+      {['INTERESADO', 'EJEMPLO_ENVIADO', 'EN_ESPERA'].includes(cliente.etapa) && (
+        <>
+          <h3 className="subtitulo-tarjeta">Enviar la demo por correo</h3>
+          <EnvioDemo cliente={cliente} token={token} onCambio={refrescar} setError={setError} />
+        </>
+      )}
+
+      <h3 className="subtitulo-tarjeta" style={{ marginTop: 20 }}>Pagos</h3>
       <SeccionPaginaPago key={id} clienteWebId={id} token={token} setError={setError} />
 
       {/* Flow ya no se ofrece a clientes nuevos (cierre de la cuenta, 26-nov): solo se ve si el cliente tiene una suscripción vigente. */}
