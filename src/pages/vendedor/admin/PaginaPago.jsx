@@ -1,14 +1,92 @@
 import { useEffect, useState } from 'react';
 import {
   fetchPaginasPago, crearPaginaPago, marcarSitioPublicado, anularPaginaPago, marcarPagoManual, deshacerPagoManual,
-  marcarContratoPorFuera, guardarDatosContrato,
+  marcarContratoPorFuera, guardarDatosContrato, editarMontosPaginaPago,
 } from '../../../api/client';
 
 // Página de pago por cliente (pago inicial en 2 partes + mensualidad, con Mercado Pago):
 // la tarjeta de cada página con sus acciones y el formulario para crearla. La usan la
 // vista "Pagos" y la ficha de Clientes Web. Backend: src/routes/pagosAdmin.js.
 
-const NOMBRE = { INICIAL_1: 'Inicial 1', INICIAL_2: 'Inicial 2', MENSUAL: 'Mensualidad' };
+const NOMBRE = { INICIAL_1: 'Pago inicial, cuota 1 de 2', INICIAL_2: 'Pago inicial, cuota 2 de 2', MENSUAL: 'Mensualidad' };
+// Con una sola cuota inicial, la fila no dice "1 de 2".
+const nombreCobro = (tipo, hayParte2) => (tipo === 'INICIAL_1' && !hayParte2 ? 'Pago inicial' : NOMBRE[tipo]);
+const soloDigitos = (x) => String(x ?? '').replace(/\D/g, '');
+const dosCuotas = (v) => (v.cuotas ?? (Number(v.inicial2) > 0 ? 2 : 1)) === 2;
+
+// Montos del pago inicial (en 1 o 2 cuotas) y de la mensualidad. Lo usan el formulario de
+// página nueva y el de editar una ya creada. `bloqueados`: cobros que ya no se pueden cambiar.
+function CamposMontos({ v, setV, bloqueados = {} }) {
+  const cuotas = dosCuotas(v) ? 2 : 1;
+  const fijas = bloqueados.INICIAL_1 || bloqueados.INICIAL_2;
+  function cambiarCuotas(n) {
+    const total = Number(v.inicial1 || 0) + Number(v.inicial2 || 0);
+    if (n === 1) setV({ ...v, cuotas: 1, inicial1: String(total), inicial2: '0' });
+    else setV({ ...v, cuotas: 2, inicial1: String(Math.ceil(total / 2)), inicial2: String(Math.floor(total / 2)) });
+  }
+  const campo = (k, tipo) => ({
+    value: v[k], inputMode: 'numeric', disabled: Boolean(bloqueados[tipo]),
+    onChange: (e) => setV({ ...v, [k]: soloDigitos(e.target.value) }),
+  });
+  return (
+    <>
+      <label>Pago inicial en
+        <select value={cuotas} disabled={fijas} onChange={(e) => cambiarCuotas(Number(e.target.value))}>
+          <option value={1}>1 cuota</option>
+          <option value={2}>2 cuotas (la 2ª al publicar)</option>
+        </select>
+      </label>
+      <label>{cuotas === 2 ? 'Cuota 1 (al contratar)' : 'Pago inicial'}<input {...campo('inicial1', 'INICIAL_1')} /></label>
+      {cuotas === 2 && <label>Cuota 2 (al publicar)<input {...campo('inicial2', 'INICIAL_2')} /></label>}
+      <label>Mensualidad<input {...campo('mensual', 'MENSUAL')} /></label>
+    </>
+  );
+}
+
+function sumaInicial(v) {
+  return Number(v.inicial1 || 0) + (dosCuotas(v) ? Number(v.inicial2 || 0) : 0);
+}
+
+// Formulario para cambiar los montos de una página ya creada. Lo pagado no se toca.
+function FormEditarMontos({ pagina, token, onListo, onCancelar, setError }) {
+  const monto = (tipo) => String(pagina.cobros.find((c) => c.tipo === tipo)?.monto ?? 0);
+  const [v, setV] = useState({ inicial1: monto('INICIAL_1'), inicial2: monto('INICIAL_2'), mensual: monto('MENSUAL') });
+  const [guardando, setGuardando] = useState(false);
+  const bloqueados = Object.fromEntries(pagina.cobros
+    .filter((c) => (c.tipo === 'MENSUAL' ? c.estado === 'ACTIVA' && !c.manual : ['PAGADO', 'REVISION'].includes(c.estado)))
+    .map((c) => [c.tipo, true]));
+
+  async function guardar(e) {
+    e.preventDefault();
+    const cuerpo = { inicial1: Number(v.inicial1 || 0), inicial2: dosCuotas(v) ? Number(v.inicial2 || 0) : 0, mensual: Number(v.mensual || 0) };
+    const conLink = pagina.cobros.some((c) => c.linkAbierto && !['PAGADO', 'ACTIVA'].includes(c.estado));
+    if (conLink && !window.confirm('El cliente ya abrió el pago en Mercado Pago. Se rehace con los montos nuevos; si te pagó por el link anterior, revísalo. ¿Guardar?')) return;
+    setGuardando(true);
+    setError('');
+    try {
+      await editarMontosPaginaPago(token, pagina.id, cuerpo);
+      await onListo();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  return (
+    <form className="form-vendedor cw-form" onSubmit={guardar}>
+      <div className="cw-grilla"><CamposMontos v={v} setV={setV} bloqueados={bloqueados} /></div>
+      <p className="texto-ayuda" style={{ marginBottom: 12 }}>
+        Total pago inicial {plata(sumaInicial(v), pagina.pais)}. Montos finales, con IVA. Pon 0 en la mensualidad para no cobrarla aquí.
+        {Object.keys(bloqueados).length > 0 && ' Lo que ya pagó (o ya activó en Mercado Pago) no se puede cambiar.'}
+      </p>
+      <div className="cw-acciones">
+        <button className="cta-primaria" type="submit" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar montos'}</button>
+        <button className="cta-secundaria" type="button" onClick={onCancelar}>Cancelar</button>
+      </div>
+    </form>
+  );
+}
 const ESTADOS = {
   PAGADO: ['Pagado', 'badge-cw-verde'],
   ACTIVA: ['Activa', 'badge-cw-verde'],
@@ -56,6 +134,7 @@ export function TarjetaPagina({ pagina, token, onCambio, setError, conNombre = f
   const [copiado, setCopiado] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [datos, setDatos] = useState(null); // datos del contrato en edición
+  const [editando, setEditando] = useState(false);
   const { cliente } = pagina;
 
   async function hacer(accion, confirmacion) {
@@ -133,12 +212,21 @@ export function TarjetaPagina({ pagina, token, onCambio, setError, conNombre = f
           <button className="cta-primaria" type="submit" disabled={ocupado}>Guardar datos</button>
         </form>
       )}
+      {editando && (
+        <FormEditarMontos
+          pagina={pagina}
+          token={token}
+          setError={setError}
+          onCancelar={() => setEditando(false)}
+          onListo={async () => { setEditando(false); await onCambio(); }}
+        />
+      )}
       <div className="cw-tabla-scroll">
         <table className="tabla-admin-vendedor">
           <tbody>
             {pagina.cobros.map((c) => (
               <tr key={c.id}>
-                <td>{NOMBRE[c.tipo]}</td>
+                <td>{nombreCobro(c.tipo, hayParte2)}</td>
                 <td>{plata(c.monto, pagina.pais)}</td>
                 <td><span className={ESTADOS[c.estado][1]}>{ESTADOS[c.estado][0]}</span></td>
                 <td className="texto-muted">{detalle(c)}</td>
@@ -175,6 +263,9 @@ export function TarjetaPagina({ pagina, token, onCambio, setError, conNombre = f
           <a className="cta-secundaria" href={`https://wa.me/${cliente.telefono}?text=${encodeURIComponent(saludo)}`} target="_blank" rel="noreferrer">Enviar por WhatsApp</a>
         )}
         <a className="cta-secundaria" href={pagina.link} target="_blank" rel="noreferrer">Ver página</a>
+        <button type="button" className="cta-secundaria" disabled={ocupado} onClick={() => setEditando(!editando)}>
+          {editando ? 'Cerrar edición' : 'Editar montos y cuotas'}
+        </button>
         {pagina.pais === 'CL' && <a className="cta-secundaria" href={`${pagina.link}/contrato`} target="_blank" rel="noreferrer">Ver contrato</a>}
         {hayParte2 && (
           <button
@@ -212,8 +303,8 @@ export function FormNuevaPagina({ clientes, clienteWebId, montos, token, onCambi
   const [valores, setValores] = useState(null);
   const [diasPlazo, setDiasPlazo] = useState(3);
   const [creando, setCreando] = useState(false);
-  const v = valores || montos?.[pais] || { inicial1: '', inicial2: '', mensual: '' };
-  const campo = (k) => ({ value: v[k], inputMode: 'numeric', onChange: (e) => setValores({ ...v, [k]: e.target.value.replace(/\D/g, '') }) });
+  const def = montos?.[pais];
+  const v = valores || (def ? { inicial1: String(def.inicial1), inicial2: String(def.inicial2), mensual: String(def.mensual) } : { inicial1: '', inicial2: '', mensual: '' });
 
   async function crear(e) {
     e.preventDefault();
@@ -222,7 +313,7 @@ export function FormNuevaPagina({ clientes, clienteWebId, montos, token, onCambi
     try {
       const n = (x) => Number(x || 0);
       await crearPaginaPago(token, {
-        clienteWebId: cliente, pais, inicial1: n(v.inicial1), inicial2: n(v.inicial2), mensual: n(v.mensual), diasPlazo: n(diasPlazo),
+        clienteWebId: cliente, pais, inicial1: n(v.inicial1), inicial2: dosCuotas(v) ? n(v.inicial2) : 0, mensual: n(v.mensual), diasPlazo: n(diasPlazo),
       });
       if (!clienteWebId) setCliente('');
       setValores(null);
@@ -251,13 +342,11 @@ export function FormNuevaPagina({ clientes, clienteWebId, montos, token, onCambi
             <option value="CO">Colombia</option>
           </select>
         </label>
-        <label>Pago inicial, parte 1<input {...campo('inicial1')} /></label>
-        <label>Pago inicial, parte 2<input {...campo('inicial2')} /></label>
-        <label>Mensualidad<input {...campo('mensual')} /></label>
-        <label>Plazo parte 1 (días)<input type="number" min="0" max="60" value={diasPlazo} onChange={(e) => setDiasPlazo(e.target.value)} /></label>
+        <CamposMontos v={v} setV={setValores} />
+        <label>Plazo cuota 1 (días)<input type="number" min="0" max="60" value={diasPlazo} onChange={(e) => setDiasPlazo(e.target.value)} /></label>
       </div>
       <p className="texto-ayuda" style={{ marginBottom: 12 }}>
-        Montos finales que se cobran. Pon 0 para no incluir un cobro. La mensualidad se cobra por primera vez un mes después del primer pago inicial, aunque el cliente la active más tarde.
+        Total pago inicial {plata(sumaInicial(v), pais)}. Montos finales, con IVA. Pon 0 en la mensualidad para no cobrarla aquí. Después de crearla puedes cambiarlos con «Editar montos y cuotas». La mensualidad se cobra por primera vez un mes después del primer pago inicial, aunque el cliente la active más tarde.
       </p>
       <button className="cta-primaria" type="submit" disabled={creando}>{creando ? 'Creando…' : 'Crear página de pago'}</button>
     </form>
