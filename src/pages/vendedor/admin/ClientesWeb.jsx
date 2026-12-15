@@ -4,6 +4,7 @@ import {
   fetchClientesWeb, fetchClienteWeb, crearClienteWeb, actualizarClienteWeb, eliminarClienteWeb,
   crearMovimientoClienteWeb, eliminarMovimientoClienteWeb, crearLinkSuscripcionClienteWeb,
   fetchEnvioDemoClienteWeb, enviarDemoClienteWeb, detenerSeguimientosClienteWeb,
+  fetchAccesoPanelClienteWeb, darAccesoPanelClienteWeb,
 } from '../../../api/client';
 import NavVendedor from '../NavVendedor';
 import { SeccionPaginaPago } from './PaginaPago';
@@ -306,6 +307,115 @@ function SuscripcionFlow({ cliente, token, onCambio, setError }) {
   );
 }
 
+// ---------- Ficha: dar acceso al panel de clientes (2026-12-15) ----------
+// Backend: src/lib/accesoPanelCliente.js. Crea el usuario con el que el cliente entra a /cliente
+// (código de 6 dígitos a su correo). No le envía nada: deja el mensaje para copiarlo o mandarlo.
+function AccesoPanel({ cliente, token }) {
+  const [estado, setEstado] = useState(null);
+  const [errorCarga, setErrorCarga] = useState('');
+  const [clave, setClave] = useState('');
+  const [correo, setCorreo] = useState(cliente.email || '');
+  const [dando, setDando] = useState(false);
+  const [error, setError] = useState('');
+  const [resultado, setResultado] = useState(null);
+  const [copiado, setCopiado] = useState(false);
+
+  useEffect(() => {
+    let vigente = true;
+    setEstado(null); setErrorCarga(''); setResultado(null); setError('');
+    fetchAccesoPanelClienteWeb(token, cliente.id)
+      .then((e) => {
+        if (!vigente) return;
+        setEstado(e);
+        setClave(e.sugerido || '');
+      })
+      .catch((err) => { if (vigente) setErrorCarga(err.message); });
+    return () => { vigente = false; };
+  }, [token, cliente.id, cliente.email]);
+  useEffect(() => { setCorreo(cliente.email || ''); }, [cliente.email]);
+
+  async function dar(e) {
+    e.preventDefault();
+    setDando(true);
+    setError('');
+    try {
+      const r = await darAccesoPanelClienteWeb(token, cliente.id, { clave, correo });
+      setResultado(r);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setDando(false);
+    }
+  }
+  async function copiar(texto) {
+    try {
+      await navigator.clipboard.writeText(texto);
+      setCopiado(true);
+      setTimeout(() => setCopiado(false), 2000);
+    } catch {
+      window.prompt('Copia el mensaje:', texto);
+    }
+  }
+
+  if (errorCarga) return <p className="texto-ayuda">No se pudo revisar el acceso al panel: {errorCarga}</p>;
+  if (!estado) return <p className="texto-ayuda">Revisando el acceso al panel…</p>;
+
+  const acceso = resultado ? resultado.acceso : estado.acceso;
+  const mensaje = resultado ? resultado.mensaje : estado.mensaje;
+
+  if (acceso && acceso.entraAlPanel) {
+    return (
+      <div className="tarjeta-demo">
+        <p>
+          <span className="badge-cw-verde">{resultado && resultado.creado ? 'Acceso creado' : 'Tiene acceso'}</span>{' '}
+          {acceso.correo} entra al panel de {acceso.asistentes.join(', ') || acceso.empresaNombre}.
+        </p>
+        <p className="texto-ayuda">El cliente aún no sabe: mándale este mensaje (no se envía solo).</p>
+        <p className="cw-link" style={{ whiteSpace: 'pre-wrap' }}>{mensaje}</p>
+        <div className="cw-acciones">
+          <button type="button" className="cta-secundaria" onClick={() => copiar(mensaje)}>{copiado ? '¡Copiado!' : 'Copiar mensaje'}</button>
+          {cliente.telefono && (
+            <a className="cta-secundaria" href={linkWhatsApp(cliente.telefono, mensaje)} target="_blank" rel="noreferrer">Enviar por WhatsApp</a>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  if (!estado.asistentes.length) {
+    return <p className="texto-ayuda">No hay asistentes reales para elegir. Primero hay que dar de alta el asistente del cliente.</p>;
+  }
+
+  return (
+    <form className="form-vendedor cw-form" onSubmit={dar}>
+      <p className="texto-ayuda" style={{ marginBottom: 12 }}>
+        El cliente entra a su panel con este correo y un código de 6 dígitos. Ve sus contactos, las preguntas a su asistente y sus promociones.
+      </p>
+      {acceso && !acceso.entraAlPanel && (
+        <p className="texto-ayuda" style={{ marginBottom: 12 }}>
+          Ese correo ya es usuario de {acceso.empresaNombre || 'otra empresa'} ({acceso.rol}), sin panel de clientes. Usa otro correo o revísalo antes.
+        </p>
+      )}
+      <div className="cw-grilla">
+        <label>Asistente del cliente
+          <select value={clave} onChange={(e) => setClave(e.target.value)} required>
+            <option value="">Elige…</option>
+            {estado.asistentes.map((a) => (
+              <option key={a.clave} value={a.clave}>{a.nombreNegocio}{a.clave === estado.sugerido ? ' (sugerido)' : ''}</option>
+            ))}
+          </select>
+        </label>
+        <label>Correo para entrar<input type="email" value={correo} onChange={(e) => setCorreo(e.target.value)} required /></label>
+      </div>
+      {correo && cliente.email && correo.trim().toLowerCase() !== cliente.email.toLowerCase() && (
+        <p className="texto-ayuda" style={{ marginBottom: 12 }}>Es distinto al correo de la ficha. Para que la ficha lo muestre después, cámbialo también en Datos.</p>
+      )}
+      {error && <p className="error-texto" style={{ marginBottom: 12 }}>{error}</p>}
+      <button className="cta-primaria" type="submit" disabled={dando || !clave}>{dando ? 'Dando acceso…' : 'Dar acceso al panel'}</button>
+    </form>
+  );
+}
+
 // ---------- Ficha: enviar la demo por correo (botón "Aprobar y enviar", 2026-12-14) ----------
 // Backend: src/lib/envioDemoCorreo.js. Por ahora solo correo. Nada sale sin apretar el botón;
 // "Enviar prueba" manda el mismo correo solo al correo de prueba, sin tocar la ficha.
@@ -544,6 +654,13 @@ function Ficha({ id, token, onCambioLista, setError }) {
         <>
           <h3 className="subtitulo-tarjeta">Enviar la demo por correo</h3>
           <EnvioDemo cliente={cliente} token={token} onCambio={refrescar} setError={setError} />
+        </>
+      )}
+
+      {cliente.etapa !== 'BAJA' && (
+        <>
+          <h3 className="subtitulo-tarjeta" style={{ marginTop: 20 }}>Panel del cliente</h3>
+          <AccesoPanel cliente={cliente} token={token} />
         </>
       )}
 
