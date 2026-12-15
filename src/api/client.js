@@ -632,3 +632,50 @@ export const marcarPagoManual = (token, cobroId, data) => pagos(`/cobros/${cobro
 export const deshacerPagoManual = (token, cobroId) => pagos(`/cobros/${cobroId}/pago-manual`, token, { method: 'DELETE' });
 
 export { API_URL };
+// ---------- Panel de clientes (/cliente, 2026-12-15) ----------
+// Cada negocio con sitio web ve sus contactos, lo que le preguntan a su asistente, lo que le
+// enseña y sus promociones. `clave` elige el asistente cuando el negocio tiene más de uno.
+function rutaCliente(path, clave, extra = {}) {
+  const q = new URLSearchParams({ ...(clave ? { clave } : {}), ...extra });
+  const s = q.toString();
+  return `/panel-cliente${path}${s ? `?${s}` : ''}`;
+}
+export function fetchResumenCliente(token, clave) {
+  return apiFetch(rutaCliente('/resumen', clave), { token });
+}
+export function fetchContactosCliente(token, clave, { estado, q } = {}) {
+  return apiFetch(rutaCliente('/contactos', clave, { ...(estado ? { estado } : {}), ...(q ? { q } : {}) }), { token });
+}
+export function actualizarContactoCliente(token, clave, tipo, id, data) {
+  return apiFetch(rutaCliente(`/contactos/${tipo}/${encodeURIComponent(id)}`, clave), { method: 'PATCH', token, body: data });
+}
+export function fetchConversacionContacto(token, clave, id) {
+  return apiFetch(rutaCliente(`/contactos/CHAT/${encodeURIComponent(id)}/conversacion`, clave), { token });
+}
+export function fetchPreguntasAsistente(token, clave, { actualizar = false } = {}) {
+  return apiFetch(rutaCliente('/asistente/preguntas', clave, actualizar ? { actualizar: '1' } : {}), { token });
+}
+export function fetchConocimiento(token, clave) {
+  return apiFetch(rutaCliente('/asistente/conocimiento', clave), { token });
+}
+export function crearConocimiento(token, clave, data) {
+  return apiFetch(rutaCliente('/asistente/conocimiento', clave), { method: 'POST', token, body: data });
+}
+export function actualizarConocimiento(token, clave, id, data) {
+  return apiFetch(rutaCliente(`/asistente/conocimiento/${encodeURIComponent(id)}`, clave), { method: 'PATCH', token, body: data });
+}
+export function eliminarConocimiento(token, clave, id) {
+  return apiFetch(rutaCliente(`/asistente/conocimiento/${encodeURIComponent(id)}`, clave), { method: 'DELETE', token });
+}
+export function fetchPromociones(token, clave) {
+  return apiFetch(rutaCliente('/promociones', clave), { token });
+}
+export function crearPromocion(token, clave, data) {
+  return apiFetch(rutaCliente('/promociones', clave), { method: 'POST', token, body: data });
+}
+export function actualizarPromocion(token, clave, id, data) {
+  return apiFetch(rutaCliente(`/promociones/${encodeURIComponent(id)}`, clave), { method: 'PATCH', token, body: data });
+}
+export function eliminarPromocion(token, clave, id) {
+  return apiFetch(rutaCliente(`/promociones/${encodeURIComponent(id)}`, clave), { method: 'DELETE', token });
+}

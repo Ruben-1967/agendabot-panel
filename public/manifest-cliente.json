@@ -1,0 +1,17 @@
+{
+  "name": "Panel de tu sitio",
+  "short_name": "Mi sitio",
+  "description": "Tus contactos, tu asistente y tus promociones",
+  "id": "/cliente",
+  "start_url": "/cliente",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F6F5F3",
+  "theme_color": "#1D4ED8",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-192-maskable.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

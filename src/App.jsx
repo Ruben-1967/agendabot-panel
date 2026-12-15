@@ -45,6 +45,12 @@ import ActivarCuenta from './pages/ActivarCuenta';
 import OlvidePassword from './pages/OlvidePassword';
 import ElegirPlan from './pages/ElegirPlan';
 import ResultadoSuscripcion from './pages/ResultadoSuscripcion';
+import ClienteLayout, { CLAVE_ULTIMO_PANEL } from './pages/cliente/ClienteLayout';
+import InicioCliente from './pages/cliente/Inicio';
+import ContactosCliente from './pages/cliente/Contactos';
+import AsistenteCliente from './pages/cliente/Asistente';
+import PromocionesCliente from './pages/cliente/Promociones';
+import MasCliente from './pages/cliente/Mas';
 
 function RaizSegunSesion() {
   const { usuario, cargandoSesion } = useAuth();
@@ -54,7 +60,8 @@ function RaizSegunSesion() {
     return <div className="pantalla-carga">Cargando...</div>;
   }
 
-  if (usuario) return <Navigate to="/admin" replace />;
+  // Quien usó por última vez el panel de su sitio (/cliente) vuelve ahí.
+  if (usuario) return <Navigate to={usuario.rol === 'ADMIN' && localStorage.getItem(CLAVE_ULTIMO_PANEL) === 'cliente' ? '/cliente' : '/admin'} replace />;
   if (vendedor) return <Navigate to="/vendedor/mis-demos" replace />;
   return <Navigate to="/login" replace />;
 }
@@ -91,6 +98,22 @@ function AppRoutes() {
         <Route path="campanas" element={<Campanas />} />
         <Route path="pedidos" element={<PedidosHoy />} />
         <Route path="mi-perfil" element={<MiPerfil />} />
+      </Route>
+
+      {/* Panel de clientes (2026-12-15): el panel del sitio web de cada negocio, para el celular. */}
+      <Route
+        path="/cliente"
+        element={
+          <ProtectedRoute rolesPermitidos={['ADMIN']}>
+            <ClienteLayout />
+          </ProtectedRoute>
+        }
+      >
+        <Route index element={<InicioCliente />} />
+        <Route path="contactos" element={<ContactosCliente />} />
+        <Route path="asistente" element={<AsistenteCliente />} />
+        <Route path="promociones" element={<PromocionesCliente />} />
+        <Route path="mas" element={<MasCliente />} />
       </Route>
 
       <Route
