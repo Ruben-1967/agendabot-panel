@@ -618,6 +618,14 @@ export function detenerSeguimientosClienteWeb(token, id) {
   return apiFetch(`/admin-vendedores/clientes-web/${id}/envio-demo/detener-seguimientos`, { method: 'POST', body: {}, token, tipoSesion: 'vendedor' });
 }
 
+// Botón "Dar acceso al panel" (2026-12-15): usuario del panel de clientes desde la ficha.
+export function fetchAccesoPanelClienteWeb(token, id) {
+  return apiFetch(`/admin-vendedores/clientes-web/${id}/acceso-panel`, { token, tipoSesion: 'vendedor' });
+}
+export function darAccesoPanelClienteWeb(token, id, data) {
+  return apiFetch(`/admin-vendedores/clientes-web/${id}/acceso-panel`, { method: 'POST', body: data, token, tipoSesion: 'vendedor' });
+}
+
 // ---------- Páginas de pago por cliente (Mercado Pago, solo Vendedor ADMIN) ----------
 const pagos = (ruta, token, opciones = {}) => apiFetch(`/admin-vendedores/pagos${ruta}`, { ...opciones, token, tipoSesion: 'vendedor' });
 export const fetchPaginasPago = (token) => pagos('', token);
