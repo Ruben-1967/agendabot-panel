@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { solicitarCodigo, verificarCodigo } from '../api/client';
 
@@ -16,6 +16,7 @@ const PASOS = { EMAIL: 'email', CODIGO: 'codigo', PASSWORD: 'password' };
 export default function Login() {
   const { iniciarSesion, establecerSesion } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [paso, setPaso] = useState(PASOS.EMAIL);
   const [error, setError] = useState('');
@@ -26,7 +27,13 @@ export default function Login() {
   const [password, setPassword] = useState('');
 
   function irAlPanel(usuario) {
-    navigate(usuario.rol === 'PROFESIONAL' ? '/profesional' : '/admin', { replace: true });
+    if (usuario.rol === 'PROFESIONAL') return navigate('/profesional', { replace: true });
+    // Panel de clientes (/cliente): si venía de ahí (o lo usó la última vez), vuelve ahí.
+    const desde = location.state?.desde || '';
+    const alCliente = usuario.rol === 'ADMIN'
+      && (desde.startsWith('/cliente') || (!desde && localStorage.getItem('agendabot_ultimo_panel') === 'cliente'));
+    if (alCliente) return navigate(desde.startsWith('/cliente') ? desde : '/cliente', { replace: true });
+    navigate(desde.startsWith('/admin') ? desde : '/admin', { replace: true });
   }
 
   async function manejarSolicitarCodigo(e) {

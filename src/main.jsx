@@ -19,6 +19,11 @@ createRoot(document.getElementById('root')).render(
 // Vendedores, start_url "/vendedor/login") para todo el sitio, así que
 // cualquier negocio (ej. LuxVision) que instalaba la app en su celular
 // terminaba abriendo el login de vendedores en vez del suyo.
+// Panel de clientes (2026-12-15): la app instalada desde /cliente abre en /cliente.
+if (window.location.pathname.startsWith('/cliente')) {
+  const linkManifest = document.querySelector('link[rel="manifest"]');
+  if (linkManifest) linkManifest.setAttribute('href', '/manifest-cliente.json');
+}
 if (window.location.pathname.startsWith('/vendedor')) {
   const linkManifest = document.querySelector('link[rel="manifest"]');
   if (linkManifest) linkManifest.setAttribute('href', '/manifest.json');
