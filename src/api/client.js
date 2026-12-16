@@ -687,3 +687,16 @@ export function actualizarPromocion(token, clave, id, data) {
 export function eliminarPromocion(token, clave, id) {
   return apiFetch(rutaCliente(`/promociones/${encodeURIComponent(id)}`, clave), { method: 'DELETE', token });
 }
+// Productos del sitio (16-dic).
+export function fetchCatalogo(token, clave) {
+  return apiFetch(rutaCliente('/catalogo', clave), { token });
+}
+export function guardarCatalogo(token, clave, data) {
+  return apiFetch(rutaCliente('/catalogo', clave), { method: 'POST', token, body: data });
+}
+export function subirImagenSitio(token, clave, imagenBase64) {
+  return apiFetch(rutaCliente('/catalogo/imagen', clave), { method: 'POST', token, body: { imagenBase64 } });
+}
+export function firmarVideoSitio(token, clave) {
+  return apiFetch(rutaCliente('/catalogo/firma-video', clave), { method: 'POST', token });
+}

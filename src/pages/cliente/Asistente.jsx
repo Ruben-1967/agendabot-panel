@@ -55,23 +55,12 @@ export default function Asistente() {
     }
   }
 
-  const uso = preguntas?.uso;
-  const usoPct = uso?.tope ? Math.min(100, Math.round((uso.conversaciones / uso.tope) * 100)) : 0;
-  const maxTema = Math.max(1, ...(preguntas?.temas || []).map((t) => t.cantidad));
   const vencida = (e) => e.venceEn && new Date(e.venceEn) <= new Date();
 
   return (
     <>
       <h1>Tu asistente</h1>
       <p className="sub">Lo que le preguntan en tu sitio y lo que sabe responder.</p>
-
-      {uso && (
-        <div className="tarjeta relleno" style={{ marginBottom: 14 }}>
-          <h3>Conversaciones de este mes</h3>
-          <div className="medidor"><div style={{ width: `${usoPct}%` }} /></div>
-          <p style={{ fontSize: 14 }}><b>{uso.conversaciones}</b> de {uso.tope} incluidas en tu plan</p>
-        </div>
-      )}
 
       <div className="titulo-accion" style={{ marginTop: 22 }}>
         <h2 style={{ margin: 0 }}>Preguntas sin respuesta</h2>
@@ -102,20 +91,13 @@ export default function Asistente() {
           ))}
         </div>
       )}
-      {preguntas?.generadoEn && <p className="nota">Revisado {hace(preguntas.generadoEn)} · {preguntas.conversaciones} conversaciones de los últimos {preguntas.dias} días.</p>}
+      {preguntas?.generadoEn && <p className="nota">Revisado {hace(preguntas.generadoEn)}.</p>}
 
       {preguntas?.temas?.length > 0 && (
         <>
           <h2>De qué te preguntan</h2>
           <div className="tarjeta relleno">
-            {preguntas.temas.map((t) => (
-              <div className="fila-barra" key={t.tema}>
-                <span>{t.tema}</span>
-                <div className="pista"><div className="lleno" style={{ width: `${Math.round((t.cantidad / maxTema) * 100)}%` }} /></div>
-                <span className="pct">{t.cantidad}</span>
-              </div>
-            ))}
-            <p className="nota">Cantidad de conversaciones en que apareció cada tema.</p>
+            {preguntas.temas.map((t) => <p key={t.tema} style={{ padding: '6px 0' }}>{t.tema}</p>)}
           </div>
         </>
       )}

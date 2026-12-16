@@ -2,7 +2,7 @@
 // celular (se instala como app). Diseño del prototipo aprobado por Ruben. Cada negocio entra
 // con su usuario y ve solo lo suyo; las secciones dependen de lo que tiene contratado.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { NavLink, Outlet, Link, useLocation } from 'react-router-dom';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { fetchResumenCliente } from '../../api/client';
 import { ICONOS } from './comun';
@@ -12,7 +12,7 @@ export const CLAVE_ULTIMO_PANEL = 'agendabot_ultimo_panel';
 const CLAVE_ASISTENTE = 'agendabot_cliente_clave';
 
 const SECCIONES = [
-  { id: 'inicio', ruta: '/cliente', nombre: 'Inicio', fin: true },
+  { id: 'productos', ruta: '/cliente', nombre: 'Productos', fin: true },
   { id: 'contactos', ruta: '/cliente/contactos', nombre: 'Contactos' },
   { id: 'asistente', ruta: '/cliente/asistente', nombre: 'Asistente' },
   { id: 'promociones', ruta: '/cliente/promociones', nombre: 'Promociones' },
@@ -78,7 +78,6 @@ export default function ClienteLayout() {
             </p>
             <div className="acciones">
               {error.codigo !== 'SIN_ASISTENTE' && <button className="btn primario" onClick={recargar}>Reintentar</button>}
-              <Link className="btn borde" to="/admin">Ir al panel de gestión</Link>
             </div>
           </div>
         </div>
