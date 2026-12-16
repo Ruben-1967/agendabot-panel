@@ -1,7 +1,7 @@
 // "Más" del panel de clientes: instalar como app, cambiar de sitio (si el negocio tiene más de
-// uno), ir al panel de gestión, cerrar sesión y lo que viene.
+// uno), y cerrar sesión.
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useOutletContext } from 'react-router-dom';
+import { useNavigate, useOutletContext } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { CLAVE_ULTIMO_PANEL } from './ClienteLayout';
 
@@ -35,12 +35,6 @@ export default function Mas() {
     cerrarSesion();
     navigate('/login', { replace: true });
   }
-
-  const proximas = [
-    { ico: '🖼️', nombre: 'Mi sitio', texto: 'Cambiar textos y fotos de tu sitio' },
-    { ico: '🛍️', nombre: 'Catálogo', texto: 'Tus productos con precio y stock' },
-    ...(resumen.secciones.agenda ? [{ ico: '📅', nombre: 'Agenda', texto: 'Las horas que agenda tu asistente' }] : []),
-  ];
 
   return (
     <>
@@ -82,25 +76,12 @@ export default function Mas() {
       )}
 
       <div className="tarjeta relleno menu-mas">
-        <Link to="/admin">
-          <span className="miniatura">⚙️</span>
-          <span>Panel de gestión<small>Información del negocio, WhatsApp y más ajustes</small></span>
-        </Link>
         <button onClick={salir}>
           <span className="miniatura">🚪</span>
           <span>Cerrar sesión</span>
         </button>
       </div>
 
-      <h2>Muy pronto</h2>
-      <div className="tarjeta relleno menu-mas">
-        {proximas.map((p) => (
-          <div key={p.nombre} style={{ display: 'flex', gap: 14, alignItems: 'center', padding: '14px 4px', borderBottom: '1px solid var(--borde)' }}>
-            <span className="miniatura">{p.ico}</span>
-            <span>{p.nombre}<small>{p.texto}</small></span>
-          </div>
-        ))}
-      </div>
     </>
   );
 }

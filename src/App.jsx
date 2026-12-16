@@ -46,11 +46,11 @@ import OlvidePassword from './pages/OlvidePassword';
 import ElegirPlan from './pages/ElegirPlan';
 import ResultadoSuscripcion from './pages/ResultadoSuscripcion';
 import ClienteLayout, { CLAVE_ULTIMO_PANEL } from './pages/cliente/ClienteLayout';
-import InicioCliente from './pages/cliente/Inicio';
 import ContactosCliente from './pages/cliente/Contactos';
 import AsistenteCliente from './pages/cliente/Asistente';
 import PromocionesCliente from './pages/cliente/Promociones';
 import MasCliente from './pages/cliente/Mas';
+import ProductosCliente from './pages/cliente/Productos';
 
 function RaizSegunSesion() {
   const { usuario, cargandoSesion } = useAuth();
@@ -109,7 +109,7 @@ function AppRoutes() {
           </ProtectedRoute>
         }
       >
-        <Route index element={<InicioCliente />} />
+        <Route index element={<ProductosCliente />} />
         <Route path="contactos" element={<ContactosCliente />} />
         <Route path="asistente" element={<AsistenteCliente />} />
         <Route path="promociones" element={<PromocionesCliente />} />

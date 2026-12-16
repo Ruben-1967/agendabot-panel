@@ -39,7 +39,6 @@ export default function Contactos() {
     return actualizado;
   }
 
-  const conteo = datos?.conteo || {};
   return (
     <>
       <div className="titulo-accion">
@@ -47,10 +46,10 @@ export default function Contactos() {
       </div>
 
       <div className="chips" role="tablist">
-        <button className={`chip${estado === '' ? ' activo' : ''}`} onClick={() => setEstado('')}>Todos<span className="n">{datos?.total ?? ''}</span></button>
+        <button className={`chip${estado === '' ? ' activo' : ''}`} onClick={() => setEstado('')}>Todos</button>
         {ESTADOS.map((e) => (
           <button key={e.id} className={`chip${estado === e.id ? ' activo' : ''}`} onClick={() => setEstado(e.id)}>
-            {e.nombre}<span className="n">{conteo[e.id] ?? ''}</span>
+            {e.nombre}
           </button>
         ))}
       </div>
