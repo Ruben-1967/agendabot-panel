@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   fetchPaginasPago, crearPaginaPago, marcarSitioPublicado, anularPaginaPago, marcarPagoManual, deshacerPagoManual,
   marcarContratoPorFuera, guardarDatosContrato, editarMontosPaginaPago,
+  fijarPrimerCobroPaginaPago,
 } from '../../../api/client';
 
 // Página de pago por cliente (pago inicial en 2 partes + mensualidad, con Mercado Pago):
@@ -107,7 +108,10 @@ function detalle(c) {
   if (c.estado === 'PAGADO') return `${fecha(c.pagadoEn)}${c.medio && c.medio !== 'MERCADOPAGO' ? ` · ${c.medio.toLowerCase()}` : ''}`;
   if (c.estado === 'ACTIVA') return c.manual ? 'por fuera' : [c.proximoCobroEl && `próximo ${fecha(c.proximoCobroEl)}`, `${c.cobrosMensuales || 0} cobradas`].filter(Boolean).join(' · ');
   if (c.estado === 'VENCIDO') return c.diasMora > 0 ? `${c.diasMora} ${c.diasMora === 1 ? 'día' : 'días'} de mora` : 'cobro rechazado hoy';
-  if (c.estado === 'PENDIENTE') return c.venceEl ? `vence ${fecha(c.venceEl)}` : '';
+  if (c.estado === 'PENDIENTE') {
+    if (c.tipo === 'MENSUAL' && c.proximoCobroEl) return `primer cobro ${fecha(c.proximoCobroEl)}`;
+    return c.venceEl ? `vence ${fecha(c.venceEl)}` : '';
+  }
   return '';
 }
 
@@ -121,6 +125,18 @@ function pedirFechaPago() {
   const dia = texto.trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dia) || dia > hoy) {
     window.alert('Fecha no válida: escríbela como AAAA-MM-DD y que no sea futura.');
+    return null;
+  }
+  return dia;
+}
+
+// Fecha del primer cobro de la mensualidad; '' vuelve a la regla normal, null si cancela.
+function pedirFechaPrimerCobro(actual) {
+  const texto = window.prompt('Primer cobro de la mensualidad (AAAA-MM-DD). Déjalo vacío para volver a un mes desde el primer pago.', actual ? String(actual).slice(0, 10) : '');
+  if (texto === null) return null;
+  const dia = texto.trim();
+  if (dia && (!/^\d{4}-\d{2}-\d{2}$/.test(dia) || dia <= hoyChile())) {
+    window.alert('Fecha no válida: escríbela como AAAA-MM-DD y que sea futura.');
     return null;
   }
   return dia;
@@ -161,6 +177,7 @@ export function TarjetaPagina({ pagina, token, onCambio, setError, conNombre = f
   }
   const saludo = `Hola${cliente.contactoNombre ? ` ${cliente.contactoNombre.split(' ')[0]}` : ''}, aquí puedes ver y pagar lo de tu sitio web: ${pagina.link}`;
   const hayParte2 = pagina.cobros.some((c) => c.tipo === 'INICIAL_2');
+  const sinActivar = pagina.cobros.find((c) => c.tipo === 'MENSUAL' && c.estado !== 'ACTIVA' && !c.activadaEn);
 
   return (
     <div className="tarjeta-demo">
@@ -266,6 +283,19 @@ export function TarjetaPagina({ pagina, token, onCambio, setError, conNombre = f
         <button type="button" className="cta-secundaria" disabled={ocupado} onClick={() => setEditando(!editando)}>
           {editando ? 'Cerrar edición' : 'Editar montos y cuotas'}
         </button>
+        {sinActivar && (
+          <button
+            type="button"
+            className="cta-secundaria"
+            disabled={ocupado}
+            onClick={() => {
+              const dia = pedirFechaPrimerCobro(sinActivar.proximoCobroEl);
+              if (dia !== null) hacer(() => fijarPrimerCobroPaginaPago(token, pagina.id, dia));
+            }}
+          >
+            Fecha del primer cobro
+          </button>
+        )}
         {pagina.pais === 'CL' && <a className="cta-secundaria" href={`${pagina.link}/contrato`} target="_blank" rel="noreferrer">Ver contrato</a>}
         {hayParte2 && (
           <button
