@@ -14,7 +14,7 @@ const MAX_MB = 30;
 
 const nuevoId = (prefijo) => `${prefijo}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 const plata = (n) => `$${Number(n || 0).toLocaleString('es-CL')}`;
-const precioTexto = (p) => `${plata(p.precio)}${p.cu ? ' c/u' : ''}${p.envio ? ' + envío' : ''}`;
+const precioTexto = (p) => (Number(p.precio) > 0 ? `${plata(p.precio)}${p.cu ? ' c/u' : ''}${p.envio ? ' + envío' : ''}` : 'Sin precio');
 const linkValido = (u) => !u || /^https:\/\/[^\s]+\.[^\s]+$/i.test(u);
 // Destacados primero, igual que en el sitio.
 const deSeccion = (productos, id) => productos.filter((p) => p.seccion === id).sort((a, b) => Number(b.destacado) - Number(a.destacado));
@@ -95,7 +95,8 @@ function Editor({ producto, secciones, nuevo, token, clave, avisar, onGuardar, o
   async function guardar() {
     const limpio = { ...p, nombre: p.nombre.trim(), precio: Number(p.precio), link: (p.link || '').trim() };
     if (!limpio.nombre) return avisar('Falta el nombre');
-    if (!(limpio.precio > 0)) return avisar('Falta el precio');
+    if (!(limpio.precio >= 0)) return avisar('Revisa el precio');
+    if (limpio.link && !(limpio.precio > 0)) return avisar('Para usar un link de pago, pon el precio');
     if (!limpio.img) return avisar('Falta la imagen');
     if (limpio.opciones.some((o) => !o.nombre.trim())) return avisar('Ponle nombre a cada opción');
     if (!linkValido(limpio.link) || limpio.opciones.some((o) => !linkValido((o.link || '').trim()))) return avisar('El link debe empezar con https://');
@@ -129,7 +130,7 @@ function Editor({ producto, secciones, nuevo, token, clave, avisar, onGuardar, o
       <label className="cat-check"><input type="checkbox" checked={p.destacado} onChange={(e) => cambiar({ destacado: e.target.checked })} />Destacado: sale primero en su sección</label>
       <label className="campo"><span>Nombre</span><input value={p.nombre} maxLength={80} onChange={(e) => cambiar({ nombre: e.target.value })} /></label>
       <label className="campo"><span>Descripción</span><textarea rows={2} maxLength={200} value={p.detalle} onChange={(e) => cambiar({ detalle: e.target.value })} /></label>
-      <label className="campo"><span>Precio</span><input type="number" inputMode="numeric" min="0" value={p.precio} onChange={(e) => cambiar({ precio: e.target.value })} /></label>
+      <label className="campo"><span>Precio (déjalo vacío si aún no lo defines)</span><input type="number" inputMode="numeric" min="0" value={p.precio} onChange={(e) => cambiar({ precio: e.target.value })} /></label>
       <label className="cat-check"><input type="checkbox" checked={p.cu} onChange={(e) => cambiar({ cu: e.target.checked })} />Es precio por cada uno (c/u)</label>
       <label className="cat-check"><input type="checkbox" checked={p.envio} onChange={(e) => cambiar({ envio: e.target.checked })} />El envío se cobra aparte</label>
       <label className="campo"><span>Link de pago</span><input type="url" value={p.link} placeholder="https://mpago.la/..." onChange={(e) => cambiar({ link: e.target.value })} /></label>
