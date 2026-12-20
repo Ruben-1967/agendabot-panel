@@ -1,9 +1,12 @@
 // Contactos del panel de clientes: quienes dejaron sus datos en el formulario del sitio o en el
 // chat del asistente, con su estado (nuevo, contactado, vendido, perdido) y notas.
+// Reseñas en Google (20-dic): el link y el mensaje se configuran arriba; a un contacto Vendido se
+// le pide la reseña por WhatsApp con un toque, o sola por correo al día siguiente si está activado.
 import { useCallback, useEffect, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import {
   fetchContactosCliente, actualizarContactoCliente, fetchConversacionContacto,
+  fetchResenasCliente, guardarResenasCliente, marcarResenaPedida,
 } from '../../api/client';
 import {
   ESTADOS, estadoPorId, iniciales, hace, fechaLarga, numeroWhatsApp, Hoja, ErrorSeccion,
@@ -22,6 +25,10 @@ export default function Contactos() {
   const [estado, setEstado] = useState('');
   const [buscar, setBuscar] = useState('');
   const [abierto, setAbierto] = useState(null);
+  const [resenas, setResenas] = useState(null);
+  useEffect(() => {
+    fetchResenasCliente(token, clave).then(setResenas).catch(() => setResenas(null));
+  }, [token, clave]);
 
   const cargar = useCallback(() => fetchContactosCliente(token, clave, { estado, q: buscar.trim() })
     .then((d) => { setDatos(d); setError(null); })
@@ -53,6 +60,8 @@ export default function Contactos() {
           </button>
         ))}
       </div>
+      {resenas && <TarjetaResenas config={resenas} token={token} clave={clave} avisar={avisar} onCambio={(r) => { setResenas(r); cargar(); }} />}
+
       <input className="buscador" type="search" placeholder="Buscar por nombre, teléfono o lo que pidió" value={buscar} onChange={(e) => setBuscar(e.target.value)} />
 
       {datos && datos.estadosDisponibles === false && (
@@ -76,6 +85,7 @@ export default function Contactos() {
                     <span className={`pill ${e.clase}`}>{e.nombre}</span>
                     <span className="pill info">{c.tipo === 'CHAT' ? 'Asistente' : 'Formulario'}</span>
                     {c.origen && <span className="pill">{c.origen}</span>}
+                    {c.estado === 'VENDIDO' && c.resena?.pedidaEn && <span className="pill">⭐ Reseña pedida</span>}
                   </div>
                 </div>
               </button>
@@ -90,15 +100,17 @@ export default function Contactos() {
           editable={datos?.estadosDisponibles !== false}
           token={token}
           clave={clave}
+          resenas={resenas}
           onCerrar={() => setAbierto(null)}
           onGuardado={alGuardar}
+          onResenaPedida={() => { cargar(); fetchResenasCliente(token, clave).then(setResenas).catch(() => {}); }}
         />
       )}
     </>
   );
 }
 
-function DetalleContacto({ contacto: c, editable, token, clave, onCerrar, onGuardado }) {
+function DetalleContacto({ contacto: c, editable, token, clave, resenas, onCerrar, onGuardado, onResenaPedida }) {
   const [estado, setEstado] = useState(c.estado);
   const [notas, setNotas] = useState(c.notas || '');
   const [guardando, setGuardando] = useState(false);
@@ -145,6 +157,8 @@ function DetalleContacto({ contacto: c, editable, token, clave, onCerrar, onGuar
         {c.correo && <a className="btn borde" href={`mailto:${c.correo}`}>Enviar correo</a>}
       </div>
 
+      {c.estado === 'VENDIDO' && resenas && <PedirResena c={c} wa={wa} resenas={resenas} token={token} clave={clave} onPedida={onResenaPedida} />}
+
       {c.tipo === 'CHAT' && c.conConversacion && (
         charla === null ? (
           <button className="btn secundario ancho" style={{ marginTop: 10 }} onClick={verConversacion}>Ver la conversación</button>
@@ -174,5 +188,100 @@ function DetalleContacto({ contacto: c, editable, token, clave, onCerrar, onGuar
         </>
       )}
     </Hoja>
+  );
+}
+
+// Texto del pedido de reseña con el nombre del cliente y el link (igual que el correo automático).
+function textoResena(plantilla, nombre, link) {
+  const n = String(nombre || '').trim().split(/\s+/)[0] || '';
+  return String(plantilla || '').split('{nombre}').join(/^sin$/i.test(n) ? '' : n).split('{link}').join(link || '')
+    .replace(/Hola ,/g, 'Hola,').replace(/[ \t]{2,}/g, ' ').trim();
+}
+
+const fechaCortaResena = (f) => new Intl.DateTimeFormat('es-CL', { timeZone: 'America/Santiago', day: 'numeric', month: 'short' }).format(new Date(f));
+
+function PedirResena({ c, wa, resenas, token, clave, onPedida }) {
+  const [pedida, setPedida] = useState(c.resena?.pedidaEn ? { en: c.resena.pedidaEn, por: c.resena.pedidaPor } : null);
+  const [copiado, setCopiado] = useState(false);
+  if (!resenas.link) {
+    return <div className="franja" style={{ marginTop: 12 }}>⭐ Para pedirle una reseña en Google, pon tu link en "Reseñas en Google", arriba de la lista.</div>;
+  }
+  const texto = textoResena(resenas.mensaje, c.nombre, resenas.link);
+  function marcar() {
+    marcarResenaPedida(token, clave, c.tipo, c.id)
+      .then((r) => { setPedida({ en: r.pedidaEn, por: r.pedidaPor }); onPedida?.(); })
+      .catch(() => {});
+  }
+  async function copiar() {
+    try { await navigator.clipboard.writeText(texto); setCopiado(true); marcar(); } catch { setCopiado(false); }
+  }
+  const estado = pedida
+    ? `Reseña pedida el ${fechaCortaResena(pedida.en)}${pedida.por === 'CORREO' ? ' por correo' : pedida.por === 'WHATSAPP' ? ' por WhatsApp' : pedida.por === 'CORREO_FALLIDO' ? ' (el correo no salió)' : ''}.`
+    : c.resena?.programada ? 'Se le pedirá sola por correo al día siguiente de marcarlo Vendido.' : 'Todavía no le pides la reseña.';
+  return (
+    <div className="tarjeta relleno" style={{ marginTop: 12, background: 'var(--superficie-2)' }}>
+      <b>⭐ Reseña en Google</b>
+      <p className="nota" style={{ margin: '4px 0 10px' }}>{estado}</p>
+      <div className="acciones">
+        {wa && <a className="btn whatsapp" href={`https://wa.me/${wa}?text=${encodeURIComponent(texto)}`} target="_blank" rel="noopener noreferrer" onClick={marcar}>{pedida ? 'Pedirla de nuevo' : 'Pedir reseña por WhatsApp'}</a>}
+        <button className="btn borde" onClick={copiar}>{copiado ? 'Mensaje copiado' : 'Copiar mensaje'}</button>
+      </div>
+    </div>
+  );
+}
+
+function TarjetaResenas({ config, token, clave, avisar, onCambio }) {
+  const [abierta, setAbierta] = useState(!config.link);
+  const [link, setLink] = useState(config.link || '');
+  const [mensaje, setMensaje] = useState(config.mensaje || '');
+  const [auto, setAuto] = useState(!!config.autoCorreo);
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState('');
+  const cambio = link.trim() !== (config.link || '') || mensaje.trim() !== (config.mensaje || '') || auto !== !!config.autoCorreo;
+
+  async function guardar() {
+    setGuardando(true);
+    setError('');
+    try {
+      const r = await guardarResenasCliente(token, clave, { link: link.trim(), mensaje: mensaje.trim(), autoCorreo: auto });
+      avisar(r.aviso || 'Guardado');
+      onCambio({ ...config, ...r });
+    } catch (e) {
+      setError(e.message || 'No se pudo guardar.');
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  return (
+    <div className="tarjeta relleno" style={{ marginBottom: 12 }}>
+      <button className="kit-plegable" onClick={() => setAbierta((a) => !a)} aria-expanded={abierta}>
+        <span><b>⭐ Reseñas en Google</b>
+          <small>{config.link ? `Pediste ${config.pedidasMes || 0} ${config.pedidasMes === 1 ? 'reseña' : 'reseñas'} este mes` : 'Pídele una reseña a cada cliente que compra'}</small>
+        </span>
+        <span aria-hidden="true">{abierta ? '▲' : '▼'}</span>
+      </button>
+      {abierta && (
+        <>
+          <label className="campo">
+            <span>Tu link de reseñas de Google</span>
+            <input type="url" value={link} maxLength={300} placeholder="https://g.page/r/..." onChange={(e) => setLink(e.target.value)} />
+          </label>
+          <p className="nota">Lo copias desde tu perfil de empresa en Google, en "Pedir reseñas".</p>
+          <label className="campo">
+            <span>Mensaje para pedirla</span>
+            <textarea value={mensaje} maxLength={500} rows={4} onChange={(e) => setMensaje(e.target.value)} />
+          </label>
+          <p className="nota">{'{nombre}'} se cambia por el nombre del cliente y {'{link}'} por tu link.</p>
+          <label className="interruptor" style={{ margin: '12px 0 4px' }}>
+            <span>Pedirla sola por correo al día siguiente de marcar Vendido</span>
+            <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} />
+          </label>
+          <p className="nota">Solo a quienes dejaron su correo, de lunes a sábado entre 10:00 y 20:00. Por WhatsApp la pides tú con un toque, desde tu número.</p>
+          {error && <p className="error">{error}</p>}
+          <button className="btn primario ancho" style={{ marginTop: 10 }} disabled={!cambio || guardando} onClick={guardar}>{guardando ? 'Guardando…' : 'Guardar'}</button>
+        </>
+      )}
+    </div>
   );
 }

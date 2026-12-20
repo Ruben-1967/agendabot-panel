@@ -1,7 +1,7 @@
 // "Más" del panel de clientes: instalar como app, cambiar de sitio (si el negocio tiene más de
-// uno), y cerrar sesión.
+// uno), el kit para el local (20-dic) y cerrar sesión.
 import { useEffect, useState } from 'react';
-import { useNavigate, useOutletContext } from 'react-router-dom';
+import { Link, useNavigate, useOutletContext } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { CLAVE_ULTIMO_PANEL } from './ClienteLayout';
 
@@ -76,6 +76,10 @@ export default function Mas() {
       )}
 
       <div className="tarjeta relleno menu-mas">
+        <Link to="/cliente/local">
+          <span className="miniatura">🖨️</span>
+          <span>Kit para tu local<small>Afiche, cartel de reseñas y tarjetas con QR para imprimir</small></span>
+        </Link>
         <button onClick={salir}>
           <span className="miniatura">🚪</span>
           <span>Cerrar sesión</span>
