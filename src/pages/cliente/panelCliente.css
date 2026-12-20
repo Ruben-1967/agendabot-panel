@@ -310,6 +310,4 @@
   #kit-imprimir.n4{grid-template-columns:98mm 98mm}
   #kit-imprimir.n8{grid-template-columns:85mm 85mm}
 }
-.pc .kit-plegable{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;color:var(--texto-3)}
-.pc .kit-plegable b{display:block;color:var(--texto);font-size:15px}
-.pc .kit-plegable small{display:block;font-size:12.5px;color:var(--texto-3)}
+.pc .kit-enlace{display:block;margin-top:12px;font-size:13.5px;font-weight:600;color:var(--marca)}

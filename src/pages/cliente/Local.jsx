@@ -1,13 +1,14 @@
-// Kit para el local (2026-12-20): afiche, cartel de reseñas y tarjetas con QR, listos para imprimir
-// en una impresora común (hoja carta u oficio). El QR del sitio lleva a su sitio web; el de reseñas,
-// a su link de reseñas de Google (se guarda en Contactos > Reseñas en Google).
-// La frase y la línea se recuerdan en este equipo; la foto sale de sus productos o la sube para
-// imprimir (no se guarda). Se abre desde Más.
+// Reseñas y QR (2026-12-20): una sola sección con el link de reseñas de Google (y el pedido
+// automático por correo) y las piezas para imprimir con QR: afiche, cartel de reseñas (4 por hoja)
+// y tarjetas (8 por hoja), en hoja carta u oficio. El QR del sitio lleva a su sitio web; el de
+// reseñas, a su link de Google. La frase y la línea se recuerdan en este equipo; la foto sale de sus
+// productos o la sube para imprimir (no se guarda). Se abre desde Más. Pedir la reseña a un cliente
+// se hace en su contacto (Contactos).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, useOutletContext } from 'react-router-dom';
+import { useOutletContext } from 'react-router-dom';
 import qrcode from 'qrcode-generator';
-import { fetchCatalogo, fetchResenasCliente } from '../../api/client';
+import { fetchCatalogo, fetchResenasCliente, guardarResenasCliente } from '../../api/client';
 import { achicarImagen } from './comun';
 
 const TITULAR_INICIAL = 'Escanea y conoce lo que tenemos para ti';
@@ -92,13 +93,62 @@ function Vista({ children }) {
 }
 
 const PIEZAS = [
-  { id: 'afiche', nombre: 'Afiche', ayuda: 'Para la entrada, el mesón o la vitrina. Una hoja.', Comp: Afiche, porHoja: 1 },
-  { id: 'cartel', nombre: 'Cartel de reseñas', ayuda: 'Para las mesas, la caja o junto a la entrega. Salen 4 por hoja.', Comp: Cartel, porHoja: 4 },
-  { id: 'tarjetas', nombre: 'Tarjetas', ayuda: 'Para entregar con cada pedido o venta. Salen 8 por hoja.', Comp: Tarjeta, porHoja: 8 },
+  { id: 'afiche', nombre: 'Afiche', ayuda: 'Una hoja', Comp: Afiche, porHoja: 1 },
+  { id: 'cartel', nombre: 'Cartel', ayuda: '4 por hoja', Comp: Cartel, porHoja: 4 },
+  { id: 'tarjetas', nombre: 'Tarjetas', ayuda: '8 por hoja', Comp: Tarjeta, porHoja: 8 },
 ];
 
+function ConfigResenas({ config, token, clave, avisar, onCambio }) {
+  const [link, setLink] = useState(config.link || '');
+  const [mensaje, setMensaje] = useState(config.mensaje || '');
+  const [verMensaje, setVerMensaje] = useState(false);
+  const [error, setError] = useState('');
+  const [guardando, setGuardando] = useState(false);
+
+  async function guardar(cambios) {
+    setGuardando(true);
+    setError('');
+    try {
+      const r = await guardarResenasCliente(token, clave, cambios);
+      onCambio({ ...config, ...r });
+      avisar(r.aviso || 'Guardado');
+    } catch (e) {
+      setError(e.message || 'No se pudo guardar.');
+    } finally {
+      setGuardando(false);
+    }
+  }
+  const linkCambio = link.trim() !== (config.link || '');
+  const msjCambio = mensaje.trim() !== (config.mensaje || '');
+  return (
+    <div className="tarjeta relleno" style={{ marginBottom: 14 }}>
+      <label className="campo" style={{ marginTop: 0 }}>
+        <span>Tu link de reseñas de Google</span>
+        <input type="url" value={link} maxLength={300} placeholder="https://g.page/r/..." onChange={(e) => setLink(e.target.value)} />
+      </label>
+      {linkCambio && <button className="btn primario ancho" disabled={guardando} onClick={() => guardar({ link: link.trim() })}>Guardar link</button>}
+      {config.link && (
+        <label className="interruptor" style={{ margin: '12px 0 0' }}>
+          <span>Pedirla sola por correo al día siguiente de una venta</span>
+          <input type="checkbox" checked={!!config.autoCorreo} disabled={guardando} onChange={(e) => guardar({ autoCorreo: e.target.checked })} />
+        </label>
+      )}
+      {config.link && (verMensaje ? (
+        <>
+          <label className="campo">
+            <span>Mensaje ({'{nombre}'} y {'{link}'} se completan solos)</span>
+            <textarea value={mensaje} maxLength={500} rows={4} onChange={(e) => setMensaje(e.target.value)} />
+          </label>
+          {msjCambio && <button className="btn primario ancho" disabled={guardando} onClick={() => guardar({ mensaje: mensaje.trim() })}>Guardar mensaje</button>}
+        </>
+      ) : <button className="kit-enlace" onClick={() => setVerMensaje(true)}>Cambiar el mensaje</button>)}
+      {error && <p className="error">{error}</p>}
+    </div>
+  );
+}
+
 export default function Local() {
-  const { token, clave, resumen } = useOutletContext();
+  const { token, clave, resumen, avisar } = useOutletContext();
   const llave = `kit-local-${clave}`;
   const guardado = useMemo(() => { try { return JSON.parse(localStorage.getItem(llave)) || {}; } catch { return {}; } }, [llave]);
   const [titular, setTitular] = useState(guardado.titular || TITULAR_INICIAL);
@@ -106,11 +156,14 @@ export default function Local() {
   const [fotos, setFotos] = useState([]);
   const [nFoto, setNFoto] = useState(0);
   const [fotoPropia, setFotoPropia] = useState('');
-  const [resenas, setResenas] = useState(undefined);
+  const [sinFoto, setSinFoto] = useState(false);
+  const [config, setConfig] = useState(undefined);
+  const [pieza, setPieza] = useState('afiche');
+  const [editar, setEditar] = useState(false);
   const [imprimir, setImprimir] = useState(null);
 
   useEffect(() => {
-    fetchResenasCliente(token, clave).then((r) => setResenas(r.link || null)).catch(() => setResenas(null));
+    fetchResenasCliente(token, clave).then(setConfig).catch(() => setConfig(null));
     fetchCatalogo(token, clave)
       .then((r) => setFotos((r.catalogo?.productos || []).filter((p) => p.visible !== false && /^https:\/\//.test(p.img || '')).map((p) => p.img)))
       .catch(() => setFotos([]));
@@ -131,68 +184,70 @@ export default function Local() {
   }, [imprimir]);
 
   const sitio = resumen.sitioWeb;
+  const resenas = config?.link || null;
   const d = {
     negocio: resumen.negocio,
     linea: linea.trim(),
     titular: titular.trim() || TITULAR_INICIAL,
     sitio,
     resenas,
-    foto: fotoPropia || fotos[nFoto % Math.max(1, fotos.length)] || '',
+    foto: sinFoto ? '' : (fotoPropia || fotos[nFoto % Math.max(1, fotos.length)] || ''),
   };
 
   async function subirFoto(archivo) {
     if (!archivo) return;
-    try { setFotoPropia(await achicarImagen(archivo, 1400)); } catch { /* imagen no válida: se ignora */ }
+    try { setFotoPropia(await achicarImagen(archivo, 1400)); setSinFoto(false); } catch { /* imagen no válida: se ignora */ }
   }
 
-  if (!sitio) {
-    return (
-      <>
-        <h1>Kit para tu local</h1>
-        <div className="tarjeta relleno vacio-lista">Tu sitio todavía no tiene dirección. Cuando esté publicado, aquí salen tus piezas con QR.</div>
-      </>
-    );
-  }
-
-  const pieza = imprimir && PIEZAS.find((p) => p.id === imprimir);
+  const elegida = PIEZAS.find((p) => p.id === pieza);
+  const enImpresion = imprimir && PIEZAS.find((p) => p.id === imprimir);
+  const sinLinkCartel = pieza === 'cartel' && !resenas;
   return (
     <div className="kit">
-      <h1>Kit para tu local</h1>
-      <p className="sub">Imprime y pega. Al escanear, tus clientes llegan a tu sitio o te dejan una reseña en Google.</p>
+      <h1>Reseñas y QR</h1>
+      <p className="sub">{config?.link ? `Pediste ${config.pedidasMes || 0} ${config.pedidasMes === 1 ? 'reseña' : 'reseñas'} este mes.` : 'Consigue reseñas en Google y clientes en tu local.'}</p>
 
-      <div className="tarjeta relleno" style={{ marginBottom: 14 }}>
-        <label className="campo" style={{ marginTop: 0 }}>
-          <span>Frase grande del afiche</span>
-          <input type="text" value={titular} maxLength={60} onChange={(e) => setTitular(e.target.value)} />
-        </label>
-        <label className="campo">
-          <span>Línea bajo tu nombre (opcional)</span>
-          <input type="text" value={linea} maxLength={60} placeholder="Ej.: Bar · Restaurant · Antofagasta" onChange={(e) => setLinea(e.target.value)} />
-        </label>
-        <span className="kit-etiqueta">Foto del afiche</span>
-        <div className="acciones" style={{ marginTop: 6 }}>
-          {fotos.length > 1 && <button className="btn borde" onClick={() => { setFotoPropia(''); setNFoto((n) => n + 1); }}>Otra de tus productos</button>}
-          <label className="btn borde">Subir una foto<input type="file" accept="image/*" hidden onChange={(e) => subirFoto(e.target.files[0])} /></label>
-          {(d.foto) && <button className="btn borde" onClick={() => { setFotoPropia(''); setFotos([]); }}>Sin foto</button>}
+      {config === null && <div className="tarjeta relleno vacio-lista">Las reseñas se están activando. Vuelve a intentarlo en unos minutos.</div>}
+      {config && <ConfigResenas config={config} token={token} clave={clave} avisar={avisar} onCambio={setConfig} />}
+
+      {sitio && (
+        <div className="tarjeta relleno">
+          <div className="segmento" role="tablist">
+            {PIEZAS.map((p) => (
+              <button key={p.id} className={pieza === p.id ? 'activo' : ''} onClick={() => setPieza(p.id)}>{p.nombre}</button>
+            ))}
+          </div>
+          <div style={{ marginTop: 12 }}><Vista key={pieza}><elegida.Comp d={d} /></Vista></div>
+          <button className="btn primario ancho" style={{ marginTop: 12 }} disabled={sinLinkCartel} onClick={() => setImprimir(pieza)}>
+            {sinLinkCartel ? 'Pon tu link de reseñas para imprimirlo' : `Imprimir (${elegida.ayuda})`}
+          </button>
+          {pieza !== 'cartel' && (editar ? (
+            <>
+              {pieza === 'afiche' && (
+                <label className="campo">
+                  <span>Frase</span>
+                  <input type="text" value={titular} maxLength={60} onChange={(e) => setTitular(e.target.value)} />
+                </label>
+              )}
+              <label className="campo">
+                <span>Línea bajo tu nombre</span>
+                <input type="text" value={linea} maxLength={60} placeholder="Ej.: Bar · Restaurant · Antofagasta" onChange={(e) => setLinea(e.target.value)} />
+              </label>
+              {pieza === 'afiche' && (
+                <div className="acciones" style={{ marginTop: 10 }}>
+                  {fotos.length > 1 && <button className="btn borde" onClick={() => { setFotoPropia(''); setSinFoto(false); setNFoto((n) => n + 1); }}>Otra foto</button>}
+                  <label className="btn borde">Subir foto<input type="file" accept="image/*" hidden onChange={(e) => subirFoto(e.target.files[0])} /></label>
+                  {d.foto && <button className="btn borde" onClick={() => setSinFoto(true)}>Sin foto</button>}
+                </div>
+              )}
+            </>
+          ) : <button className="kit-enlace" onClick={() => setEditar(true)}>Cambiar textos{pieza === 'afiche' ? ' o foto' : ''}</button>)}
         </div>
-        <p className="nota">El QR del sitio lleva a {dominio(sitio)}.{' '}
-          {resenas === null ? <>Para el QR de reseñas, pon tu link en <Link to="/cliente/contactos">Contactos</Link>.</> : resenas ? 'El de reseñas usa tu link de Google.' : ''}
-        </p>
-      </div>
+      )}
 
-      {PIEZAS.map(({ id, nombre, ayuda, Comp }) => (
-        <div className="tarjeta relleno" key={id} style={{ marginBottom: 14 }}>
-          <h3>{nombre}</h3>
-          <p className="nota" style={{ margin: '2px 0 10px' }}>{ayuda}</p>
-          <Vista><Comp d={d} /></Vista>
-          <button className="btn primario ancho" style={{ marginTop: 10 }} disabled={id === 'cartel' && !resenas} onClick={() => setImprimir(id)}>Imprimir {nombre.toLowerCase()}</button>
-        </div>
-      ))}
-      <p className="nota">Se imprimen en hoja carta u oficio, a color o en blanco y negro.</p>
-
-      {pieza && createPortal(
-        <div id="kit-imprimir" className={`kit-hoja n${pieza.porHoja}`} style={{ '--marca': getComputedStyle(document.querySelector('.pc') || document.body).getPropertyValue('--marca') }}>
-          {Array.from({ length: pieza.porHoja }, (_, i) => <pieza.Comp key={i} d={d} />)}
+      {enImpresion && createPortal(
+        <div id="kit-imprimir" className={`kit-hoja n${enImpresion.porHoja}`} style={{ '--marca': getComputedStyle(document.querySelector('.pc') || document.body).getPropertyValue('--marca') }}>
+          {Array.from({ length: enImpresion.porHoja }, (_, i) => <enImpresion.Comp key={i} d={d} />)}
         </div>,
         document.body,
       )}
