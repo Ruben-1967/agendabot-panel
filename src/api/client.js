@@ -687,6 +687,16 @@ export function actualizarPromocion(token, clave, id, data) {
 export function eliminarPromocion(token, clave, id) {
   return apiFetch(rutaCliente(`/promociones/${encodeURIComponent(id)}`, clave), { method: 'DELETE', token });
 }
+// Reseñas en Google (20-dic): link y mensaje del sitio, y marcar la reseña pedida por WhatsApp.
+export function fetchResenasCliente(token, clave) {
+  return apiFetch(rutaCliente('/resenas', clave), { token });
+}
+export function guardarResenasCliente(token, clave, data) {
+  return apiFetch(rutaCliente('/resenas', clave), { method: 'PATCH', token, body: data });
+}
+export function marcarResenaPedida(token, clave, tipo, id) {
+  return apiFetch(rutaCliente(`/contactos/${tipo}/${encodeURIComponent(id)}/resena-pedida`, clave), { method: 'POST', token });
+}
 // Productos del sitio (16-dic).
 export function fetchCatalogo(token, clave) {
   return apiFetch(rutaCliente('/catalogo', clave), { token });

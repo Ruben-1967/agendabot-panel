@@ -264,3 +264,50 @@
 .pc .cat-modal input[type=range]{width:100%}
 
 .pc .btn,.pc .btn-ver-sitio{text-transform:none}
+
+/* Kit para el local (20-dic): piezas en milímetros reales; en pantalla se ven achicadas. */
+.pc .kit-etiqueta{display:block;font-size:13px;font-weight:600;color:var(--texto-2);margin-top:14px}
+.pc .kit-vista{position:relative;overflow:hidden;border-radius:10px;background:var(--superficie-2)}
+.pc .kit-escala{position:absolute;left:0;top:0;transform-origin:0 0;width:max-content}
+.kit-pieza{background:#fff;color:#1f1a17;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;line-height:1.25;overflow:hidden;box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact;text-align:center}
+.kit-pieza *{box-sizing:border-box;margin:0;padding:0}
+.kit-qr svg{display:block;width:100%;height:auto}
+.kit-est{color:#f4b400;letter-spacing:.15em}
+.kit-afiche{width:196mm;height:258mm;display:flex;flex-direction:column}
+.kit-afiche .kit-banda{background:var(--marca,#1D4ED8);color:#fff;padding:12mm 12mm 9mm}
+.kit-afiche h2{font-size:16mm;line-height:1.02;font-weight:800}
+.kit-afiche .kit-banda p{font-size:6mm;margin-top:3mm;opacity:.92}
+.kit-afiche img{width:100%;height:74mm;object-fit:cover;display:block}
+.kit-afiche h3{font-size:11mm;line-height:1.1;padding:9mm 12mm 5mm;color:var(--marca,#1D4ED8)}
+.kit-afiche .kit-qrs{flex:1;display:flex;justify-content:center;align-items:center;gap:14mm;padding:0 12mm}
+.kit-afiche .kit-q1 .kit-qr{width:62mm;margin:0 auto 3mm}
+.kit-afiche .kit-q2 .kit-qr{width:38mm;margin:0 auto 2mm}
+.kit-afiche .kit-q1 b{font-size:6mm}
+.kit-afiche .kit-q2 b{font-size:4.5mm;display:block;max-width:44mm}
+.kit-afiche .kit-q2 .kit-est{font-size:6mm}
+.kit-afiche .kit-pie{background:#1f1a17;color:#fff;font-size:5.5mm;padding:5mm;font-weight:600}
+.kit-cartel{width:98mm;height:128mm;display:flex;flex-direction:column;align-items:center;padding:9mm 9mm 0;border:.4mm dashed #bbb}
+.kit-cartel .kit-est{font-size:9mm}
+.kit-cartel h3{font-size:11mm;margin-top:2mm;color:var(--marca,#1D4ED8)}
+.kit-cartel p{font-size:5.5mm;margin:1mm 0 5mm}
+.kit-cartel .kit-qr{width:58mm}
+.kit-cartel .kit-falta{color:#b42318;font-size:4mm}
+.kit-cartel .kit-pie{margin-top:auto;font-size:4mm;padding:5mm 0;color:#555}
+.kit-tarjeta{width:85mm;height:55mm;display:flex;border:.3mm dashed #bbb;text-align:left}
+.kit-tarjeta .kit-tx{flex:1;min-width:0;background:var(--marca,#1D4ED8);color:#fff;padding:6mm 5mm;display:flex;flex-direction:column}
+.kit-tarjeta h3{font-size:6mm;line-height:1.05}
+.kit-tarjeta .kit-tx p{font-size:3.2mm;margin-top:2mm;opacity:.92}
+.kit-tarjeta .kit-pie{margin-top:auto;font-size:2.8mm;font-weight:600;overflow-wrap:anywhere}
+.kit-tarjeta .kit-tq{width:36mm;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3mm}
+.kit-tarjeta .kit-tq .kit-qr{width:29mm}
+.kit-tarjeta small{font-size:3mm;font-weight:700;margin-top:1mm}
+#kit-imprimir{display:none}
+@media print{
+  @page{margin:6mm}
+  body.kit-imprimiendo{background:#fff!important}
+  body.kit-imprimiendo > *:not(#kit-imprimir){display:none!important}
+  body.kit-imprimiendo #kit-imprimir{display:grid;justify-content:center}
+  #kit-imprimir.n4{grid-template-columns:98mm 98mm}
+  #kit-imprimir.n8{grid-template-columns:85mm 85mm}
+}
+.pc .kit-enlace{display:block;margin-top:12px;font-size:13.5px;font-weight:600;color:var(--marca)}

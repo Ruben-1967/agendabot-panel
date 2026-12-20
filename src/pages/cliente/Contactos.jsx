@@ -1,9 +1,12 @@
 // Contactos del panel de clientes: quienes dejaron sus datos en el formulario del sitio o en el
 // chat del asistente, con su estado (nuevo, contactado, vendido, perdido) y notas.
+// Reseñas en Google (20-dic): a un contacto Vendido se le pide la reseña por WhatsApp con un toque
+// (el link y el mensaje se configuran en Más > Reseñas y QR).
 import { useCallback, useEffect, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import {
   fetchContactosCliente, actualizarContactoCliente, fetchConversacionContacto,
+  fetchResenasCliente, marcarResenaPedida,
 } from '../../api/client';
 import {
   ESTADOS, estadoPorId, iniciales, hace, fechaLarga, numeroWhatsApp, Hoja, ErrorSeccion,
@@ -22,6 +25,10 @@ export default function Contactos() {
   const [estado, setEstado] = useState('');
   const [buscar, setBuscar] = useState('');
   const [abierto, setAbierto] = useState(null);
+  const [resenas, setResenas] = useState(null);
+  useEffect(() => {
+    fetchResenasCliente(token, clave).then(setResenas).catch(() => setResenas(null));
+  }, [token, clave]);
 
   const cargar = useCallback(() => fetchContactosCliente(token, clave, { estado, q: buscar.trim() })
     .then((d) => { setDatos(d); setError(null); })
@@ -76,6 +83,7 @@ export default function Contactos() {
                     <span className={`pill ${e.clase}`}>{e.nombre}</span>
                     <span className="pill info">{c.tipo === 'CHAT' ? 'Asistente' : 'Formulario'}</span>
                     {c.origen && <span className="pill">{c.origen}</span>}
+                    {c.estado === 'VENDIDO' && c.resena?.pedidaEn && <span className="pill">⭐ Reseña pedida</span>}
                   </div>
                 </div>
               </button>
@@ -90,15 +98,17 @@ export default function Contactos() {
           editable={datos?.estadosDisponibles !== false}
           token={token}
           clave={clave}
+          resenas={resenas}
           onCerrar={() => setAbierto(null)}
           onGuardado={alGuardar}
+          onResenaPedida={() => { cargar(); fetchResenasCliente(token, clave).then(setResenas).catch(() => {}); }}
         />
       )}
     </>
   );
 }
 
-function DetalleContacto({ contacto: c, editable, token, clave, onCerrar, onGuardado }) {
+function DetalleContacto({ contacto: c, editable, token, clave, resenas, onCerrar, onGuardado, onResenaPedida }) {
   const [estado, setEstado] = useState(c.estado);
   const [notas, setNotas] = useState(c.notas || '');
   const [guardando, setGuardando] = useState(false);
@@ -145,6 +155,8 @@ function DetalleContacto({ contacto: c, editable, token, clave, onCerrar, onGuar
         {c.correo && <a className="btn borde" href={`mailto:${c.correo}`}>Enviar correo</a>}
       </div>
 
+      {c.estado === 'VENDIDO' && resenas && <PedirResena c={c} wa={wa} resenas={resenas} token={token} clave={clave} onPedida={onResenaPedida} />}
+
       {c.tipo === 'CHAT' && c.conConversacion && (
         charla === null ? (
           <button className="btn secundario ancho" style={{ marginTop: 10 }} onClick={verConversacion}>Ver la conversación</button>
@@ -174,5 +186,38 @@ function DetalleContacto({ contacto: c, editable, token, clave, onCerrar, onGuar
         </>
       )}
     </Hoja>
+  );
+}
+
+// Texto del pedido de reseña con el nombre del cliente y el link (igual que el correo automático).
+function textoResena(plantilla, nombre, link) {
+  const n = String(nombre || '').trim().split(/\s+/)[0] || '';
+  return String(plantilla || '').split('{nombre}').join(/^sin$/i.test(n) ? '' : n).split('{link}').join(link || '')
+    .replace(/Hola ,/g, 'Hola,').replace(/[ \t]{2,}/g, ' ').trim();
+}
+
+const fechaCortaResena = (f) => new Intl.DateTimeFormat('es-CL', { timeZone: 'America/Santiago', day: 'numeric', month: 'short' }).format(new Date(f));
+
+function PedirResena({ c, wa, resenas, token, clave, onPedida }) {
+  const [pedida, setPedida] = useState(c.resena?.pedidaEn ? { en: c.resena.pedidaEn, por: c.resena.pedidaPor } : null);
+  const [copiado, setCopiado] = useState(false);
+  if (!resenas.link) return <p className="nota" style={{ marginTop: 12 }}>⭐ Para pedirle una reseña, pon tu link de Google en Más &gt; Reseñas y QR.</p>;
+  const texto = textoResena(resenas.mensaje, c.nombre, resenas.link);
+  function marcar() {
+    marcarResenaPedida(token, clave, c.tipo, c.id)
+      .then((r) => { setPedida({ en: r.pedidaEn, por: r.pedidaPor }); onPedida?.(); })
+      .catch(() => {});
+  }
+  async function copiar() {
+    try { await navigator.clipboard.writeText(texto); setCopiado(true); marcar(); } catch { setCopiado(false); }
+  }
+  const por = pedida?.por === 'CORREO' ? ' por correo' : pedida?.por === 'WHATSAPP' ? ' por WhatsApp' : '';
+  return (
+    <div style={{ marginTop: 12 }}>
+      {wa
+        ? <a className="btn whatsapp ancho" href={`https://wa.me/${wa}?text=${encodeURIComponent(texto)}`} target="_blank" rel="noopener noreferrer" onClick={marcar}>⭐ {pedida ? 'Pedir reseña de nuevo' : 'Pedir reseña'}</a>
+        : <button className="btn borde ancho" onClick={copiar}>⭐ {copiado ? 'Mensaje copiado' : 'Copiar pedido de reseña'}</button>}
+      {pedida && <p className="nota" style={{ marginTop: 6 }}>Reseña pedida el {fechaCortaResena(pedida.en)}{por}.</p>}
+    </div>
   );
 }
