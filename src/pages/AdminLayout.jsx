@@ -115,7 +115,16 @@ export default function AdminLayout() {
         </div>
         <nav>
           <NavLink to="/admin" end>Dashboard</NavLink>
-          {esCatalogoRotativo ? (
+          {usuario?.panelReducido ? (
+            // Demo de un prospecto con agenda propia: solo lo de su agenda.
+            <>
+              <NavLink to="/admin/tabla-citas">Tabla de citas</NavLink>
+              {!ocultarConfiguracionAgenda && (
+                <NavLink to="/admin/configuracion-agenda">Configuración de agenda</NavLink>
+              )}
+              <NavLink to="/admin/clientes">Clientes</NavLink>
+            </>
+          ) : esCatalogoRotativo ? (
             <>
               <NavLink to="/admin/pedidos">Pedidos de hoy</NavLink>
               <NavLink to="/admin/campanas">Campañas</NavLink>
@@ -151,7 +160,7 @@ export default function AdminLayout() {
               <NavLink to="/admin/catalogo-visual">Catálogo visual</NavLink>
             </>
           )}
-          {!usuario?.whatsappConectado && (
+          {!usuario?.whatsappConectado && !usuario?.panelReducido && (
             <NavLink to="/admin/conectar-whatsapp">Conectar WhatsApp</NavLink>
           )}
           {/* Instagram Direct como canal nuevo (2026-09-08): arquitectura general,
