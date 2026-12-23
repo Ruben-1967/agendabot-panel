@@ -1,0 +1,24 @@
+.reservas-ayuda { color: var(--muted); font-size: 0.88rem; }
+.reservas-error { color: var(--red); background: var(--red-soft); padding: 10px 12px; border-radius: 8px; }
+.reservas-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 14px 0; }
+.reservas button { padding: 8px 14px; border-radius: 8px; border: 1px solid var(--teal-deep); background: var(--teal-deep); color: #fff; cursor: pointer; }
+.reservas button.secundario, .reservas-barra button { background: transparent; color: var(--teal-deep); }
+.reservas-leyenda { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; color: var(--muted); }
+.reservas-leyenda i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.reservas-leyenda .pendiente { background: var(--brass); }
+.reservas-leyenda .confirmada { background: var(--teal-deep); margin-left: 8px; }
+.reservas-ficha { display: flex; flex-direction: column; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 14px; max-width: 520px; }
+.reservas-ficha label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; }
+.reservas-ficha input { padding: 8px; border: 1px solid var(--line); border-radius: 8px; }
+.reservas-ficha div { display: flex; flex-wrap: wrap; gap: 8px; }
+.reservas-tabla { overflow-x: auto; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+.reservas-tabla table { border-collapse: collapse; width: 100%; font-size: 0.75rem; }
+.reservas-tabla th, .reservas-tabla td { border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); padding: 2px; white-space: nowrap; }
+.reservas-tabla thead th { padding: 6px 4px; }
+.reservas-tabla tbody th { position: sticky; left: 0; background: var(--card); text-align: left; padding: 4px 8px; }
+.reservas-tabla td button { width: 100%; min-width: 52px; height: 30px; padding: 0 4px; border: 0; border-radius: 4px; overflow: hidden; font-size: 0.7rem; }
+.reservas-tabla td button.libre { background: transparent; }
+.reservas-tabla td button.libre:hover { background: var(--teal-soft); }
+.reservas-tabla td button.pendiente { background: var(--brass); }
+.reservas-tabla td button.confirmada { background: var(--teal-deep); }
+.reservas-pendientes { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }

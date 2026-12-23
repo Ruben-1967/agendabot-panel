@@ -714,3 +714,16 @@ export function subirImagenSitio(token, clave, imagenBase64) {
 export function firmarVideoSitio(token, clave) {
   return apiFetch(rutaCliente('/catalogo/firma-video', clave), { method: 'POST', token });
 }
+
+// Calendario de reservas por noche (cabañas).
+export function fetchReservasNoche(token) {
+  return apiFetch('/reservas-noche', { token });
+}
+
+export function crearReservaNoche(token, datos) {
+  return apiFetch('/reservas-noche', { method: 'POST', token, body: datos });
+}
+
+export function cambiarReservaNoche(token, id, estado) {
+  return apiFetch(`/reservas-noche/${id}`, { method: 'PATCH', token, body: { estado } });
+}
