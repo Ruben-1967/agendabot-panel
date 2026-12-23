@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Outlet, NavLink } from 'react-router-dom';
+import { Outlet, NavLink, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { fetchEstadoSuscripcion, fetchConversacionesPendientesCount, fetchInfoNegocio, fetchProfesionales } from '../api/client';
 
@@ -7,6 +7,7 @@ const MS_ENTRE_CONSULTAS_PENDIENTES = 30_000;
 
 export default function AdminLayout() {
   const { usuario, token, cerrarSesion } = useAuth();
+  const { pathname } = useLocation();
   const esCatalogoRotativo = usuario?.empresaModoOperacion === 'CATALOGO_ROTATIVO';
   // "Configuración de agenda" edita UNA sola agenda (el primer profesional), así
   // que con varios profesionales confunde: todo eso se hace en "Profesionales".
@@ -114,8 +115,10 @@ export default function AdminLayout() {
           Totem<span className="accent">system</span>
         </div>
         <nav>
-          <NavLink to="/admin" end>Dashboard</NavLink>
-          {usuario?.panelReducido ? (
+          {!usuario?.panelReservas && <NavLink to="/admin" end>Dashboard</NavLink>}
+          {usuario?.panelReservas ? (
+            <NavLink to="/admin/reservas">Reservas</NavLink>
+          ) : usuario?.panelReducido ? (
             // Demo de un prospecto con agenda propia: solo lo de su agenda.
             <>
               <NavLink to="/admin/tabla-citas">Tabla de citas</NavLink>
@@ -187,7 +190,8 @@ export default function AdminLayout() {
         </div>
       </aside>
       <main className="contenido">
-        <Outlet />
+        {/* Con reservas por noche el Dashboard de citas no aplica. */}
+        {usuario?.panelReservas && /^\/admin\/?$/.test(pathname) ? <Navigate to="/admin/reservas" replace /> : <Outlet />}
       </main>
     </div>
   );
