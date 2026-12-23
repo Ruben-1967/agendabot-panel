@@ -23,7 +23,7 @@ function colorValido(c) {
 }
 
 export default function ClienteLayout() {
-  const { token } = useAuth();
+  const { token, usuario, cerrarSesion } = useAuth();
   const location = useLocation();
   const [clave, setClaveEstado] = useState(() => localStorage.getItem(CLAVE_ASISTENTE) || '');
   const [resumen, setResumen] = useState(null);
@@ -76,8 +76,10 @@ export default function ClienteLayout() {
                 ? 'Tu negocio todavía no tiene un sitio con asistente. Cuando lo tenga, aquí verás tus contactos y lo que te preguntan.'
                 : error.message || 'No se pudo cargar el panel. Intenta de nuevo.'}
             </p>
+            {usuario?.email && <p className="sub" style={{ marginTop: 8 }}>Entraste con {usuario.email}</p>}
             <div className="acciones">
               {error.codigo !== 'SIN_ASISTENTE' && <button className="btn primario" onClick={recargar}>Reintentar</button>}
+              <button className="btn secundario" onClick={cerrarSesion}>Entrar con otro correo</button>
             </div>
           </div>
         </div>
