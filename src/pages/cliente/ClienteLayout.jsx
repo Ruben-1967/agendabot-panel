@@ -58,7 +58,7 @@ export default function ClienteLayout() {
   const negocio = resumen?.negocio || '';
   const iniciales = negocio.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase() || '·';
   const seccionActual = SECCIONES.find((s) => (s.fin ? location.pathname === s.ruta : location.pathname.startsWith(s.ruta)))
-    || (location.pathname.startsWith('/cliente/mas') || location.pathname.startsWith('/cliente/local') ? { nombre: 'Más' } : SECCIONES[0]);
+    || (location.pathname.startsWith('/cliente/visitas') ? { nombre: 'Visitas' } : location.pathname.startsWith('/cliente/mas') || location.pathname.startsWith('/cliente/local') ? { nombre: 'Más' } : SECCIONES[0]);
   const globos = {
     contactos: resumen?.pendientes?.contactosNuevos || 0,
     asistente: resumen?.pendientes?.preguntasSinResponder || 0,

@@ -697,6 +697,10 @@ export function guardarResenasCliente(token, clave, data) {
 export function marcarResenaPedida(token, clave, tipo, id) {
   return apiFetch(rutaCliente(`/contactos/${tipo}/${encodeURIComponent(id)}/resena-pedida`, clave), { method: 'POST', token });
 }
+// Visitas al sitio (23-dic): dias = 1, 7 o 30.
+export function fetchVisitasCliente(token, clave, dias) {
+  return apiFetch(rutaCliente('/visitas', clave, { dias: String(dias) }), { token });
+}
 // Productos del sitio (16-dic).
 export function fetchCatalogo(token, clave) {
   return apiFetch(rutaCliente('/catalogo', clave), { token });
