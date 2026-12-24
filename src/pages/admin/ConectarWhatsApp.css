@@ -25,3 +25,22 @@
   color: var(--muted);
   font-size: 0.82rem;
 }
+
+/* Varios números por negocio (2026-12-24) */
+.numeros-conectados { margin: 18px 0; }
+.numeros-conectados h2 { font-size: 1rem; margin: 0 0 8px; }
+.numeros-conectados ul { list-style: none; padding: 0; margin: 0; }
+.numeros-conectados li {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding: 10px 0; border-bottom: 1px solid var(--line);
+}
+.numero-visible { font-weight: 700; }
+.numero-etiqueta { font-size: 0.8rem; padding: 2px 8px; border-radius: 999px; background: var(--line); }
+.numero-aviso { flex-basis: 100%; color: var(--muted); font-size: 0.8rem; }
+.agregar-numero label { display: block; font-size: 0.9rem; margin-top: 8px; }
+.agregar-numero input { display: block; width: 100%; margin-top: 4px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; }
+.boton-secundario {
+  margin-top: 8px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 8px;
+  background: transparent; color: inherit; cursor: pointer;
+}
+.boton-secundario:disabled { opacity: 0.6; cursor: default; }

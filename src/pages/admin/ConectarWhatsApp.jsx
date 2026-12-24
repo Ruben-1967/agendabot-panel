@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { conectarWhatsApp } from '../../api/client';
+import { conectarWhatsApp, fetchNumerosWhatsApp, desconectarNumeroWhatsApp } from '../../api/client';
 import './ConectarWhatsApp.css';
 
 const SDK_SRC = 'https://connect.facebook.net/es_LA/sdk.js';
@@ -158,6 +158,12 @@ export default function ConectarWhatsApp() {
   const [conectando, setConectando] = useState(false);
   const [error, setError] = useState('');
   const [resultado, setResultado] = useState(null);
+  // Números ya conectados (principal + adicionales, 2026-12-24). null = cargando o sin acceso.
+  const [numeros, setNumeros] = useState(null);
+  const [etiquetaNueva, setEtiquetaNueva] = useState('');
+  const [confirmarDesconexion, setConfirmarDesconexion] = useState(null);
+  // true mientras el intento en curso es "agregar otro número" (no reemplaza al principal).
+  const agregarRef = useRef(false);
   // Esta pantalla ya no ofrece el modo "número nuevo dedicado al bot": ese
   // registro deja sin WhatsApp normal al negocio en ese número, así que debe
   // acordarse antes por una conversación directa con el cliente (fuera de
@@ -200,6 +206,24 @@ export default function ConectarWhatsApp() {
   }, [appId]);
 
   useEffect(() => limpiarTimeoutEspera, []);
+
+  function cargarNumeros() {
+    fetchNumerosWhatsApp(token)
+      .then((r) => setNumeros(r.numeros || []))
+      .catch(() => setNumeros(null));
+  }
+  useEffect(cargarNumeros, [token]);
+
+  async function desconectar(id) {
+    setError('');
+    try {
+      await desconectarNumeroWhatsApp(token, id);
+      setConfirmarDesconexion(null);
+      cargarNumeros();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
 
   // Diagnóstico del salto de apps (fase 1): al montar, registra si el
   // documento actual viene de una recarga (performance navigation type) y si
@@ -300,8 +324,13 @@ export default function ConectarWhatsApp() {
     limpiarTimeoutEspera();
     yaEnviadoRef.current = true;
     try {
-      const empresaActualizada = await conectarWhatsApp(token, { code, wabaId, phoneNumberId });
+      const empresaActualizada = await conectarWhatsApp(token, {
+        code, wabaId, phoneNumberId,
+        agregar: agregarRef.current,
+        etiqueta: agregarRef.current ? etiquetaNueva.trim() || undefined : undefined,
+      });
       setResultado(empresaActualizada);
+      cargarNumeros();
     } catch (err) {
       setError(err.message);
     } finally {
@@ -316,7 +345,8 @@ export default function ConectarWhatsApp() {
     }
   }
 
-  function manejarConectar() {
+  function manejarConectar(agregar = false) {
+    agregarRef.current = agregar === true;
     if (!window.FB || !configId) {
       setError('Falta VITE_META_CONFIG_ID en la configuración del panel.');
       return;
@@ -435,7 +465,7 @@ export default function ConectarWhatsApp() {
 
   return (
     <div className="conectar-whatsapp">
-      <h1>Conectar WhatsApp</h1>
+      <h1>{numeros && numeros.some((n) => n.principal) ? "Números de WhatsApp" : "Conectar WhatsApp"}</h1>
       <p className="pagina-sub">
         Requisito: el número debe tener la app de WhatsApp Business instalada y en uso real desde
         hace varios días.
@@ -444,13 +474,64 @@ export default function ConectarWhatsApp() {
       {error && <p className="mensaje-error">{error}</p>}
       {resultado && (
         <p className="mensaje-ok">
-          WhatsApp conectado: {resultado.whatsappPhoneNumber} (empresa: {resultado.nombre}).
+          {resultado.numeroExtra
+            ? `Número agregado: ${resultado.numeroExtra.numeroVisible}. El asistente atiende los dos números con la misma agenda.`
+            : `WhatsApp conectado: ${resultado.whatsappPhoneNumber} (empresa: ${resultado.nombre}).`}
         </p>
       )}
 
-      <button className="boton-conectar-whatsapp" onClick={manejarConectar} disabled={!sdkListo || conectando}>
-        {conectando ? 'Conectando…' : 'Conectar WhatsApp Business'}
-      </button>
+      {numeros && numeros.length > 0 && (
+        <div className="numeros-conectados">
+          <h2>Números conectados</h2>
+          <ul>
+            {numeros.map((n) => (
+              <li key={n.numeroId}>
+                <span className="numero-visible">{n.numeroVisible || n.numeroId}</span>
+                {n.principal ? <span className="numero-etiqueta">Principal</span> : n.etiqueta && <span className="numero-etiqueta">{n.etiqueta}</span>}
+                {n.otraCuenta && (
+                  <span className="numero-aviso">Está en otra cuenta de WhatsApp Business: sus plantillas de recordatorio se aprueban aparte.</span>
+                )}
+                {!n.principal && (confirmarDesconexion === n.id ? (
+                  <>
+                    <button className="boton-secundario" onClick={() => desconectar(n.id)}>Sí, desconectar</button>
+                    <button className="boton-secundario" onClick={() => setConfirmarDesconexion(null)}>Cancelar</button>
+                  </>
+                ) : (
+                  <button className="boton-secundario" onClick={() => setConfirmarDesconexion(n.id)}>Desconectar</button>
+                ))}
+              </li>
+            ))}
+          </ul>
+          <p className="pagina-sub">
+            Cada cliente recibe las respuestas y los recordatorios por el número al que escribió.
+          </p>
+        </div>
+      )}
+
+      {numeros && numeros.some((n) => n.principal) ? (
+        <div className="agregar-numero">
+          <label>
+            Nombre del número nuevo (opcional)
+            <input
+              type="text"
+              maxLength={40}
+              value={etiquetaNueva}
+              onChange={(e) => setEtiquetaNueva(e.target.value)}
+              placeholder="Ej: Reservas"
+            />
+          </label>
+          <button className="boton-conectar-whatsapp" onClick={() => manejarConectar(true)} disabled={!sdkListo || conectando}>
+            {conectando && agregarRef.current ? 'Conectando…' : 'Agregar otro número'}
+          </button>
+          <button className="boton-secundario" onClick={() => manejarConectar(false)} disabled={!sdkListo || conectando}>
+            {conectando && !agregarRef.current ? 'Conectando…' : 'Reconectar el número principal'}
+          </button>
+        </div>
+      ) : (
+        <button className="boton-conectar-whatsapp" onClick={() => manejarConectar(false)} disabled={!sdkListo || conectando}>
+          {conectando ? 'Conectando…' : 'Conectar WhatsApp Business'}
+        </button>
+      )}
 
       <p className="nota-numero-nuevo">
         Si deseas un número nuevo, dedicado exclusivamente al chat de IA, por favor nos comentas y
