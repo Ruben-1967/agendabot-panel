@@ -210,8 +210,16 @@ export function fetchEjemplosFormulario(token) {
 }
 
 // ---------- Conectar WhatsApp (Embedded Signup) ----------
-export function conectarWhatsApp(token, { code, wabaId, phoneNumberId }) {
-  return apiFetch('/empresa/whatsapp/conectar', { method: 'POST', body: { code, wabaId, phoneNumberId }, token });
+// agregar=true (2026-12-24): conecta un número ADICIONAL sin reemplazar el principal
+// (un mismo asistente y una sola agenda para dos números, ver backend src/lib/numerosWhatsApp.js).
+export function conectarWhatsApp(token, { code, wabaId, phoneNumberId, agregar = false, etiqueta }) {
+  return apiFetch('/empresa/whatsapp/conectar', { method: 'POST', body: { code, wabaId, phoneNumberId, agregar, etiqueta }, token });
+}
+export function fetchNumerosWhatsApp(token) {
+  return apiFetch('/empresa/whatsapp/numeros', { token });
+}
+export function desconectarNumeroWhatsApp(token, id) {
+  return apiFetch(`/empresa/whatsapp/numeros/${id}`, { method: 'DELETE', token });
 }
 
 // ---------- Conectar Instagram (canal nuevo, solo LuxVision) ----------

@@ -163,8 +163,10 @@ export default function AdminLayout() {
               <NavLink to="/admin/catalogo-visual">Catálogo visual</NavLink>
             </>
           )}
-          {!usuario?.whatsappConectado && !usuario?.panelReducido && (
-            <NavLink to="/admin/conectar-whatsapp">Conectar WhatsApp</NavLink>
+          {/* Con WhatsApp ya conectado sigue visible (2026-12-24): desde ahí se agrega un
+              segundo número para el mismo asistente y la misma agenda. */}
+          {!usuario?.panelReducido && (
+            <NavLink to="/admin/conectar-whatsapp">{usuario?.whatsappConectado ? 'Números de WhatsApp' : 'Conectar WhatsApp'}</NavLink>
           )}
           {/* Instagram Direct como canal nuevo (2026-09-08): arquitectura general,
               pero habilitada y visible solo para LuxVision por ahora — mismo
