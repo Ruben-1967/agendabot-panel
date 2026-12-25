@@ -643,6 +643,7 @@ export const marcarSitioPublicado = (token, id, publicado) => pagos(`/${id}/publ
 export const marcarContratoPorFuera = (token, id, aceptado) => pagos(`/${id}/contrato`, token, { method: 'POST', body: { aceptado } });
 export const guardarDatosContrato = (token, id, data) => pagos(`/${id}/datos-contrato`, token, { method: 'POST', body: data });
 export const editarMontosPaginaPago = (token, id, data) => pagos(`/${id}/montos`, token, { method: 'POST', body: data });
+export const fijarPrimerCobroPaginaPago = (token, id, fecha) => pagos(`/${id}/primer-cobro`, token, { method: 'POST', body: { fecha } });
 export const anularPaginaPago = (token, id) => pagos(`/${id}/anular`, token, { method: 'POST' });
 export const marcarPagoManual = (token, cobroId, data) => pagos(`/cobros/${cobroId}/pago-manual`, token, { method: 'POST', body: data });
 export const deshacerPagoManual = (token, cobroId) => pagos(`/cobros/${cobroId}/pago-manual`, token, { method: 'DELETE' });
