@@ -423,6 +423,8 @@ function AccesoPanel({ cliente, token }) {
 const NOMBRE_ENVIO = {
   DEMO: 'Correo con la demo', SEGUIMIENTO_3D: 'Seguimiento 3 días', SEGUIMIENTO_7D: 'Seguimiento 7 días',
   SEGUIMIENTO_15D: 'Seguimiento 15 días', RECORDATORIO_21D: 'Recordatorio cada 3 semanas', INFORME: 'Informe de beneficios',
+  // Correos de cobro por pago vencido (27-dic, backend src/lib/cobranzaCorreo.js).
+  COBRO_3D: 'Cobro 3 días', COBRO_7D: 'Cobro 7 días', COBRO_15D: 'Cobro 15 días', COBRO_30D: 'Cobro 30 días (último aviso)',
 };
 const ESTADO_ENVIO = {
   ENVIADO: ['Enviado', 'badge-cw-verde'], PROGRAMADO: ['Programado', 'badge-cw-ambar'], CANCELADO: ['Cancelado', 'badge-cw-gris'],
