@@ -3,6 +3,7 @@ import {
   fetchPaginasPago, crearPaginaPago, marcarSitioPublicado, anularPaginaPago, marcarPagoManual, deshacerPagoManual,
   marcarContratoPorFuera, guardarDatosContrato, editarMontosPaginaPago,
   fijarPrimerCobroPaginaPago,
+  cambiarAvisosCobroPaginaPago,
 } from '../../../api/client';
 
 // Página de pago por cliente (pago inicial en 2 partes + mensualidad, con Mercado Pago):
@@ -186,6 +187,26 @@ export function TarjetaPagina({ pagina, token, onCambio, setError, conNombre = f
           <strong>{cliente.negocio}</strong>{cliente.contactoNombre ? ` · ${cliente.contactoNombre}` : ''}
           {pagina.conAtraso && <> <span className="badge-cw-rojo">Atrasado {pagina.diasMora > 0 ? `${pagina.diasMora} d` : 'hoy'}</span></>}
         </p>
+      )}
+      {pagina.pais === 'CL' && (
+        // Casilla "Avisos de cobro" (Rubén, 27-dic): desmarcada, este cliente no recibe los correos de cobro
+        // por pago vencido (3, 7, 15 y 30 días) y se cancelan los que estaban programados.
+        <label className="texto-ayuda" style={{ display: 'flex', alignItems: 'center', gap: 6, margin: '0 0 8px' }}>
+          <input
+            type="checkbox"
+            checked={pagina.avisosCobro !== false}
+            disabled={ocupado}
+            onChange={(e) => {
+              const activos = e.target.checked;
+              hacer(
+                () => cambiarAvisosCobroPaginaPago(token, pagina.id, activos),
+                activos ? null : '¿Dejar de enviarle los correos de cobro por pago vencido? Se cancelan los que estaban programados.',
+              );
+            }}
+          />
+          Avisos de cobro por correo si se atrasa
+          {pagina.avisosCobro === false && <span className="badge-cw-gris">Desmarcado</span>}
+        </label>
       )}
       {pagina.pais === 'CL' && (
         <p className="texto-ayuda" style={{ margin: '0 0 8px' }}>
