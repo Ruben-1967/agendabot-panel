@@ -326,7 +326,8 @@ function SuscripcionFlow({ cliente, token, onCambio, setError }) {
 
 // ---------- Ficha: dar acceso al panel de clientes (2026-12-15) ----------
 // Backend: src/lib/accesoPanelCliente.js. Crea el usuario con el que el cliente entra a /cliente
-// (código de 6 dígitos a su correo). No le envía nada: deja el mensaje para copiarlo o mandarlo.
+// (código de 6 dígitos a su correo). No le envía nada. Desde el 2026-12-27 (pedido de Rubén) la
+// ficha ya no muestra el mensaje para el cliente (copiar / enviar por WhatsApp): solo el estado del acceso.
 function AccesoPanel({ cliente, token }) {
   const [estado, setEstado] = useState(null);
   const [errorCarga, setErrorCarga] = useState('');
@@ -335,7 +336,6 @@ function AccesoPanel({ cliente, token }) {
   const [dando, setDando] = useState(false);
   const [error, setError] = useState('');
   const [resultado, setResultado] = useState(null);
-  const [copiado, setCopiado] = useState(false);
 
   useEffect(() => {
     let vigente = true;
@@ -364,21 +364,11 @@ function AccesoPanel({ cliente, token }) {
       setDando(false);
     }
   }
-  async function copiar(texto) {
-    try {
-      await navigator.clipboard.writeText(texto);
-      setCopiado(true);
-      setTimeout(() => setCopiado(false), 2000);
-    } catch {
-      window.prompt('Copia el mensaje:', texto);
-    }
-  }
 
   if (errorCarga) return <p className="texto-ayuda">No se pudo revisar el acceso al panel: {errorCarga}</p>;
   if (!estado) return <p className="texto-ayuda">Revisando el acceso al panel…</p>;
 
   const acceso = resultado ? resultado.acceso : estado.acceso;
-  const mensaje = resultado ? resultado.mensaje : estado.mensaje;
 
   if (acceso && acceso.entraAlPanel) {
     return (
@@ -387,14 +377,6 @@ function AccesoPanel({ cliente, token }) {
           <span className="badge-cw-verde">{resultado && resultado.creado ? 'Acceso creado' : 'Tiene acceso'}</span>{' '}
           {acceso.correo} entra al panel de {acceso.asistentes.join(', ') || acceso.empresaNombre}.
         </p>
-        <p className="texto-ayuda">El cliente aún no sabe: mándale este mensaje (no se envía solo).</p>
-        <p className="cw-link" style={{ whiteSpace: 'pre-wrap' }}>{mensaje}</p>
-        <div className="cw-acciones">
-          <button type="button" className="cta-secundaria" onClick={() => copiar(mensaje)}>{copiado ? '¡Copiado!' : 'Copiar mensaje'}</button>
-          {cliente.telefono && (
-            <a className="cta-secundaria" href={linkWhatsApp(cliente.telefono, mensaje)} target="_blank" rel="noreferrer">Enviar por WhatsApp</a>
-          )}
-        </div>
       </div>
     );
   }
