@@ -176,7 +176,6 @@ export function TarjetaPagina({ pagina, token, onCambio, setError, conNombre = f
       window.prompt('Copia el enlace:', pagina.link);
     }
   }
-  const saludo = `Hola${cliente.contactoNombre ? ` ${cliente.contactoNombre.split(' ')[0]}` : ''}, aquí puedes ver y pagar lo de tu sitio web: ${pagina.link}`;
   const hayParte2 = pagina.cobros.some((c) => c.tipo === 'INICIAL_2');
   const sinActivar = pagina.cobros.find((c) => c.tipo === 'MENSUAL' && c.estado !== 'ACTIVA' && !c.activadaEn);
 
@@ -297,9 +296,6 @@ export function TarjetaPagina({ pagina, token, onCambio, setError, conNombre = f
       </div>
       <div className="cw-acciones" style={{ alignItems: 'baseline' }}>
         <button type="button" className="cta-secundaria" onClick={copiar}>{copiado ? '¡Copiado!' : 'Copiar enlace'}</button>
-        {cliente.telefono && (
-          <a className="cta-secundaria" href={`https://wa.me/${cliente.telefono}?text=${encodeURIComponent(saludo)}`} target="_blank" rel="noreferrer">Enviar por WhatsApp</a>
-        )}
         <a className="cta-secundaria" href={pagina.link} target="_blank" rel="noreferrer">Ver página</a>
         <button type="button" className="cta-secundaria" disabled={ocupado} onClick={() => setEditando(!editando)}>
           {editando ? 'Cerrar edición' : 'Editar montos y cuotas'}
@@ -396,9 +392,6 @@ export function FormNuevaPagina({ clientes, clienteWebId, montos, token, onCambi
         <CamposMontos v={v} setV={setValores} />
         <label>Plazo cuota 1 (días)<input type="number" min="0" max="60" value={diasPlazo} onChange={(e) => setDiasPlazo(e.target.value)} /></label>
       </div>
-      <p className="texto-ayuda" style={{ marginBottom: 12 }}>
-        Total pago inicial {plata(sumaInicial(v), pais)}. Montos finales, con IVA. Pon 0 en la mensualidad para no cobrarla aquí. Después de crearla puedes cambiarlos con «Editar montos y cuotas». La mensualidad se cobra por primera vez un mes después del primer pago inicial, aunque el cliente la active más tarde.
-      </p>
       <button className="cta-primaria" type="submit" disabled={creando}>{creando ? 'Creando…' : 'Crear página de pago'}</button>
     </form>
   );

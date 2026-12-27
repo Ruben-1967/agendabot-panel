@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useVendedorAuth } from '../../../context/VendedorAuthContext';
 import {
   fetchClientesWeb, fetchClienteWeb, crearClienteWeb, actualizarClienteWeb, eliminarClienteWeb,
-  crearMovimientoClienteWeb, eliminarMovimientoClienteWeb, crearLinkSuscripcionClienteWeb,
+  crearLinkSuscripcionClienteWeb,
   fetchEnvioDemoClienteWeb, detenerSeguimientosClienteWeb,
   fetchAccesoPanelClienteWeb, darAccesoPanelClienteWeb,
 } from '../../../api/client';
@@ -25,14 +25,6 @@ const ETAPAS = [
 const ETIQUETA_ETAPA = Object.fromEntries(ETAPAS.map((e) => [e.clave, e.etiqueta]));
 // Etapas en que el bot de WhatsApp deja de responderle al prospecto (backend:
 // src/lib/botSilenciado.js, ETAPAS_CLIENTE_WEB_QUE_SILENCIAN -- mantener iguales).
-const ETAPAS_BOT_SILENCIADO = ['EJEMPLO_ENVIADO', 'EN_ESPERA', 'ABONO', 'ACTIVO'];
-const CONCEPTOS = [
-  ['MENSUALIDAD', 'Mensualidad'], ['ANUALIDAD', 'Plan anual'], ['HOSTING', 'Hosting'], ['DOMINIO', 'Dominio'],
-  ['CAMBIO', 'Cambio puntual'], ['CORREO_EXTRA', 'Correo extra'], ['OTRO', 'Otro'],
-];
-const ETIQUETA_CONCEPTO = Object.fromEntries(CONCEPTOS);
-const MEDIOS = [['TRANSFERENCIA', 'Transferencia'], ['FLOW', 'Flow'], ['MERCADOPAGO', 'Mercado Pago'], ['EFECTIVO', 'Efectivo'], ['OTRO', 'Otro']];
-const ETIQUETA_MEDIO = Object.fromEntries(MEDIOS);
 const DIAS_ALERTA_SIN_RESPUESTA = 5;
 
 function formatFecha(iso) {
@@ -81,9 +73,6 @@ function chipApp(app) {
 }
 function formatoCLP(n) {
   return `$${Math.round(n || 0).toLocaleString('es-CL')}`;
-}
-function hoyChile() {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago' }).format(new Date());
 }
 function diasDesde(iso) {
   return iso ? Math.floor((Date.now() - new Date(iso).getTime()) / 86400000) : null;
@@ -142,104 +131,6 @@ function FormDatos({ cliente, onGuardar, guardando }) {
       </details>
       <button className="cta-primaria" type="submit" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar datos'}</button>
     </form>
-  );
-}
-
-// ---------- Ficha: cuenta corriente ----------
-function Cuenta({ cliente, token, onCambio, setError }) {
-  const [form, setForm] = useState({ tipo: 'PAGO', concepto: 'MENSUALIDAD', monto: '', medio: 'TRANSFERENCIA', fecha: hoyChile(), nota: '' });
-  const [enviando, setEnviando] = useState(false);
-  const { cuenta, movimientos } = cliente;
-
-  async function agregar(e) {
-    e.preventDefault();
-    setEnviando(true);
-    setError('');
-    try {
-      // "11.781" o "11781" -> 11781; si escriben decimales ("11781,5") se ignoran.
-      const monto = Number(String(form.monto).split(',')[0].replace(/\D/g, ''));
-      await crearMovimientoClienteWeb(token, cliente.id, { ...form, monto });
-      setForm({ ...form, monto: '', nota: '' });
-      await onCambio();
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setEnviando(false);
-    }
-  }
-  async function borrar(m) {
-    if (!window.confirm(`¿Eliminar este ${m.tipo === 'CARGO' ? 'cargo' : 'pago'} de ${formatoCLP(m.monto)}?`)) return;
-    setError('');
-    try {
-      await eliminarMovimientoClienteWeb(token, cliente.id, m.id);
-      await onCambio();
-    } catch (err) {
-      setError(err.message);
-    }
-  }
-
-  return (
-    <>
-      <div className="kpi-vendedor">
-        <div><strong>{formatoCLP(cuenta.cargos)}</strong><span>Cobrado (cargos)</span></div>
-        <div><strong>{formatoCLP(cuenta.pagos)}</strong><span>Pagado</span></div>
-        <div><strong className={cuenta.saldo > 0 ? 'cw-saldo-deuda' : ''}>{formatoCLP(cuenta.saldo)}</strong><span>{cuenta.saldo > 0 ? 'Saldo pendiente' : cuenta.saldo < 0 ? 'A favor del cliente' : 'Al día'}</span></div>
-      </div>
-
-      {movimientos.length > 0 && (
-        <div className="cw-tabla-scroll">
-          <table className="tabla-admin-vendedor">
-            <thead><tr><th>Fecha</th><th>Tipo</th><th>Concepto</th><th>Monto</th><th>Medio / nota</th><th /></tr></thead>
-            <tbody>
-              {movimientos.map((m) => (
-                <tr key={m.id}>
-                  <td>{formatFecha(m.fecha)}</td>
-                  <td><span className={m.tipo === 'CARGO' ? 'badge-cw-ambar' : 'badge-cw-verde'}>{m.tipo === 'CARGO' ? 'Cargo' : 'Pago'}</span></td>
-                  <td>{ETIQUETA_CONCEPTO[m.concepto] || m.concepto}</td>
-                  <td>{formatoCLP(m.monto)}</td>
-                  <td className="texto-muted">{[m.medio && ETIQUETA_MEDIO[m.medio], m.nota].filter(Boolean).join(' · ') || '—'}</td>
-                  <td>{!m.pagoWebId && <button type="button" className="btn-link" onClick={() => borrar(m)}>Eliminar</button>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      <form className="form-vendedor cw-form" onSubmit={agregar}>
-        <p className="campo-seccion-titulo">Registrar movimiento</p>
-        {cliente.suscripcion?.estado === 'ACTIVA' && (
-          <p className="texto-ayuda" style={{ marginBottom: 12 }}>
-            Los períodos que cobra Flow se anotan solos (cargo y pago): no los registres a mano.
-          </p>
-        )}
-        <div className="pestanas-filtro" style={{ marginBottom: 12 }}>
-          {[['CARGO', 'Cargo (lo que debe)'], ['PAGO', 'Pago / abono (lo que pagó)']].map(([v, t]) => (
-            <button key={v} type="button" className={`pestana-filtro ${form.tipo === v ? 'activa' : ''}`} onClick={() => setForm({ ...form, tipo: v })}>{t}</button>
-          ))}
-        </div>
-        <div className="cw-grilla">
-          <label>Concepto
-            <select value={form.concepto} onChange={(e) => setForm({ ...form, concepto: e.target.value })}>
-              {CONCEPTOS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
-            </select>
-          </label>
-          <label>Monto con IVA ($)
-            <input inputMode="numeric" value={form.monto} onChange={(e) => setForm({ ...form, monto: e.target.value })} placeholder="11781" required />
-          </label>
-          {form.tipo === 'PAGO' && (
-            <label>Medio
-              <select value={form.medio} onChange={(e) => setForm({ ...form, medio: e.target.value })}>
-                {MEDIOS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
-              </select>
-            </label>
-          )}
-          <label>Fecha<input type="date" value={form.fecha} onChange={(e) => setForm({ ...form, fecha: e.target.value })} required /></label>
-        </div>
-        <label>Nota<input value={form.nota} onChange={(e) => setForm({ ...form, nota: e.target.value })} placeholder="Ej.: abono 50% por transferencia" /></label>
-        <button className="cta-primaria" type="submit" disabled={enviando}>{enviando ? 'Guardando…' : `Agregar ${form.tipo === 'CARGO' ? 'cargo' : 'pago'}`}</button>
-      </form>
-    </>
   );
 }
 
@@ -387,9 +278,6 @@ function AccesoPanel({ cliente, token }) {
 
   return (
     <form className="form-vendedor cw-form" onSubmit={dar}>
-      <p className="texto-ayuda" style={{ marginBottom: 12 }}>
-        El cliente entra a su panel con este correo y un código de 6 dígitos. Ve sus contactos, las preguntas a su asistente y sus promociones.
-      </p>
       {acceso && !acceso.entraAlPanel && (
         <p className="texto-ayuda" style={{ marginBottom: 12 }}>
           Ese correo ya es usuario de {acceso.empresaNombre || 'otra empresa'} ({acceso.rol}), sin panel de clientes. Usa otro correo o revísalo antes.
@@ -549,7 +437,6 @@ function Ficha({ id, token, onCambioLista, setError }) {
           <button key={e.clave} type="button" className={`pestana-filtro ${cliente.etapa === e.clave ? 'activa' : ''}`} onClick={() => cambiarEtapa(e.clave)}>{e.etiqueta}</button>
         ))}
       </div>
-      <p className="texto-ayuda" style={{ marginBottom: 8 }}>La etapa avanza sola cuando el cliente paga (cuota inicial → Abono; todas las cuotas o mensualidad activa → Activo). Solo cámbiala a mano si hace falta.</p>
       <p className="texto-ayuda" style={{ marginBottom: 16 }}>
         Creado {formatFecha(cliente.creadoEn)}{cliente.origen === 'BOT' ? ' por el bot de WhatsApp' : ''}
         {cliente.fechaEjemplo ? ` · ejemplo enviado ${formatFecha(cliente.fechaEjemplo)}` : ''}
@@ -561,13 +448,6 @@ function Ficha({ id, token, onCambioLista, setError }) {
           📣 Llegó desde el anuncio «{cliente.anuncioOrigen.titulo || 'sin título'}»
           {cliente.anuncioOrigen.sourceId ? ` (id ${cliente.anuncioOrigen.sourceId})` : ''}
           {cliente.anuncioOrigen.sourceUrl && <> · <a href={cliente.anuncioOrigen.sourceUrl} target="_blank" rel="noopener noreferrer">ver anuncio</a></>}
-        </p>
-      )}
-      {cliente.telefono && (
-        <p className="texto-ayuda" style={{ marginTop: -8, marginBottom: 16 }}>
-          {ETAPAS_BOT_SILENCIADO.includes(cliente.etapa)
-            ? '🔇 El bot de WhatsApp no le responde: lo atiendes tú. Vuelve a atenderlo si pasa a Interesado o Baja.'
-            : '🤖 El bot de WhatsApp le responde. Se silencia solo cuando avanza a Ejemplo enviado o más.'}
         </p>
       )}
 
@@ -597,19 +477,6 @@ function Ficha({ id, token, onCambioLista, setError }) {
 
       <CorreosDemo cliente={cliente} token={token} onCambio={refrescar} setError={setError} />
 
-      <details style={{ marginTop: 20 }}>
-        <summary className="btn-link" style={{ cursor: 'pointer' }}>Historial contable (avanzado)</summary>
-        <p className="texto-ayuda" style={{ margin: '8px 0 12px' }}>
-          Registro de cargos y pagos de la ficha. Los pagos de la página de pago se anotan solos aquí; no hace falta tocarlo. Un pago anotado dos veces (por ejemplo, a mano y por la página) se corrige con «Eliminar» en la fila repetida.
-        </p>
-        <Cuenta cliente={cliente} token={token} onCambio={refrescar} setError={setError} />
-        {!(cliente.suscripcion && cliente.suscripcion.estado !== 'CANCELADA') && (
-          <details style={{ marginTop: 16 }}>
-            <summary className="btn-link" style={{ cursor: 'pointer' }}>Crear un link de cobro con Flow</summary>
-            <SuscripcionFlow cliente={cliente} token={token} onCambio={refrescar} setError={setError} />
-          </details>
-        )}
-      </details>
 
       <button type="button" className="cta-secundaria cw-eliminar" onClick={eliminar}>Eliminar ficha</button>
     </div>

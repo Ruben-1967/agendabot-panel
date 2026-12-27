@@ -1,23 +1,22 @@
 import { useEffect, useState } from 'react';
 import { useVendedorAuth } from '../../../context/VendedorAuthContext';
-import { fetchPaginasPago, fetchClientesWeb, actualizarPagos } from '../../../api/client';
+import { fetchPaginasPago, actualizarPagos } from '../../../api/client';
 import NavVendedor from '../NavVendedor';
-import { TarjetaPagina, FormNuevaPagina, plata } from './PaginaPago';
+import { TarjetaPagina, plata } from './PaginaPago';
 import '../vendedor.css';
 
 // Vista de control de pagos: quién pagó, qué falta y días de mora (primero los atrasados).
+// La página de pago se crea desde la ficha de Clientes Web (Rubén, 27-dic: aquí no hace falta).
 
 export default function Pagos() {
   const { token } = useVendedorAuth();
   const [datos, setDatos] = useState(null);
-  const [clientes, setClientes] = useState([]);
   const [error, setError] = useState('');
   const [filtro, setFiltro] = useState('TODOS');
-  const [nueva, setNueva] = useState(false);
   const [revisando, setRevisando] = useState(false);
 
-  const cargar = () => Promise.all([fetchPaginasPago(token), fetchClientesWeb(token)])
-    .then(([p, c]) => { setDatos(p); setClientes(c.clientes || []); })
+  const cargar = () => fetchPaginasPago(token)
+    .then(setDatos)
     .catch((err) => setError(err.message || 'No se pudo cargar'));
   useEffect(() => { cargar(); }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -41,9 +40,6 @@ export default function Pagos() {
   const suma = (campo, pais) => paginas.filter((p) => p.pais === pais).reduce((s, p) => s + p[campo], 0);
   const montos = (campo) => [plata(suma(campo, 'CL')), suma(campo, 'CO') > 0 && plata(suma(campo, 'CO'), 'CO')].filter(Boolean).join(' + ');
   const visibles = filtro === 'ATRASADOS' ? atrasados : filtro === 'FALTA' ? paginas.filter((p) => p.listos < p.total) : filtro === 'LISTOS' ? alDia : paginas;
-  const conPagina = new Set(paginas.map((p) => p.cliente.id));
-  const sinPagina = clientes.filter((c) => !conPagina.has(c.id) && c.etapa !== 'BAJA')
-    .sort((a, b) => a.negocio.localeCompare(b.negocio, 'es'));
 
   return (
     <div className="pantalla-vendedor">
@@ -65,12 +61,8 @@ export default function Pagos() {
         {error && <p className="login-error">{error}</p>}
 
         <div className="cw-acciones">
-          <button type="button" className="cta-secundaria" onClick={() => setNueva(!nueva)}>{nueva ? 'Cerrar formulario' : '+ Nueva página de pago'}</button>
           <button type="button" className="cta-secundaria" onClick={revisar} disabled={revisando}>{revisando ? 'Revisando…' : 'Revisar en Mercado Pago ahora'}</button>
         </div>
-        {nueva && datos && (
-          <FormNuevaPagina clientes={sinPagina} montos={datos.montosPorDefecto} token={token} setError={setError} onCambio={async () => { setNueva(false); await cargar(); }} />
-        )}
 
         <div className="pestanas-filtro" style={{ margin: '12px 0 16px' }}>
           {[['TODOS', `Todos (${paginas.length})`], ['ATRASADOS', `Atrasados (${atrasados.length})`], ['FALTA', 'Les falta algo'], ['LISTOS', `Todo listo (${alDia.length})`]].map(([v, t]) => (
