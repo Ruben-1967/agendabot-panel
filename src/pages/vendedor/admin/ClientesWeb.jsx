@@ -25,7 +25,6 @@ const ETAPAS = [
 const ETIQUETA_ETAPA = Object.fromEntries(ETAPAS.map((e) => [e.clave, e.etiqueta]));
 // Etapas en que el bot de WhatsApp deja de responderle al prospecto (backend:
 // src/lib/botSilenciado.js, ETAPAS_CLIENTE_WEB_QUE_SILENCIAN -- mantener iguales).
-const ETAPAS_BOT_SILENCIADO = ['EJEMPLO_ENVIADO', 'EN_ESPERA', 'ABONO', 'ACTIVO'];
 const CONCEPTOS = [
   ['MENSUALIDAD', 'Mensualidad'], ['ANUALIDAD', 'Plan anual'], ['HOSTING', 'Hosting'], ['DOMINIO', 'Dominio'],
   ['CAMBIO', 'Cambio puntual'], ['CORREO_EXTRA', 'Correo extra'], ['OTRO', 'Otro'],
@@ -387,9 +386,6 @@ function AccesoPanel({ cliente, token }) {
 
   return (
     <form className="form-vendedor cw-form" onSubmit={dar}>
-      <p className="texto-ayuda" style={{ marginBottom: 12 }}>
-        El cliente entra a su panel con este correo y un código de 6 dígitos. Ve sus contactos, las preguntas a su asistente y sus promociones.
-      </p>
       {acceso && !acceso.entraAlPanel && (
         <p className="texto-ayuda" style={{ marginBottom: 12 }}>
           Ese correo ya es usuario de {acceso.empresaNombre || 'otra empresa'} ({acceso.rol}), sin panel de clientes. Usa otro correo o revísalo antes.
@@ -549,7 +545,6 @@ function Ficha({ id, token, onCambioLista, setError }) {
           <button key={e.clave} type="button" className={`pestana-filtro ${cliente.etapa === e.clave ? 'activa' : ''}`} onClick={() => cambiarEtapa(e.clave)}>{e.etiqueta}</button>
         ))}
       </div>
-      <p className="texto-ayuda" style={{ marginBottom: 8 }}>La etapa avanza sola cuando el cliente paga (cuota inicial → Abono; todas las cuotas o mensualidad activa → Activo). Solo cámbiala a mano si hace falta.</p>
       <p className="texto-ayuda" style={{ marginBottom: 16 }}>
         Creado {formatFecha(cliente.creadoEn)}{cliente.origen === 'BOT' ? ' por el bot de WhatsApp' : ''}
         {cliente.fechaEjemplo ? ` · ejemplo enviado ${formatFecha(cliente.fechaEjemplo)}` : ''}
@@ -561,13 +556,6 @@ function Ficha({ id, token, onCambioLista, setError }) {
           📣 Llegó desde el anuncio «{cliente.anuncioOrigen.titulo || 'sin título'}»
           {cliente.anuncioOrigen.sourceId ? ` (id ${cliente.anuncioOrigen.sourceId})` : ''}
           {cliente.anuncioOrigen.sourceUrl && <> · <a href={cliente.anuncioOrigen.sourceUrl} target="_blank" rel="noopener noreferrer">ver anuncio</a></>}
-        </p>
-      )}
-      {cliente.telefono && (
-        <p className="texto-ayuda" style={{ marginTop: -8, marginBottom: 16 }}>
-          {ETAPAS_BOT_SILENCIADO.includes(cliente.etapa)
-            ? '🔇 El bot de WhatsApp no le responde: lo atiendes tú. Vuelve a atenderlo si pasa a Interesado o Baja.'
-            : '🤖 El bot de WhatsApp le responde. Se silencia solo cuando avanza a Ejemplo enviado o más.'}
         </p>
       )}
 

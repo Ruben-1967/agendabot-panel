@@ -396,9 +396,6 @@ export function FormNuevaPagina({ clientes, clienteWebId, montos, token, onCambi
         <CamposMontos v={v} setV={setValores} />
         <label>Plazo cuota 1 (días)<input type="number" min="0" max="60" value={diasPlazo} onChange={(e) => setDiasPlazo(e.target.value)} /></label>
       </div>
-      <p className="texto-ayuda" style={{ marginBottom: 12 }}>
-        Total pago inicial {plata(sumaInicial(v), pais)}. Montos finales, con IVA. Pon 0 en la mensualidad para no cobrarla aquí. Después de crearla puedes cambiarlos con «Editar montos y cuotas». La mensualidad se cobra por primera vez un mes después del primer pago inicial, aunque el cliente la active más tarde.
-      </p>
       <button className="cta-primaria" type="submit" disabled={creando}>{creando ? 'Creando…' : 'Crear página de pago'}</button>
     </form>
   );
