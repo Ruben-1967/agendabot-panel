@@ -9,6 +9,7 @@ import { Imagen, Ajustar } from './encuadre';
 const MAX_SECCIONES = 8;
 const MAX_PRODUCTOS = 50;
 const MAX_OPCIONES = 10;
+const MAX_FOTOS = 10;
 const MAX_SEGUNDOS = 15;
 const MAX_MB = 30;
 
@@ -91,6 +92,14 @@ function Editor({ producto, secciones, nuevo, token, clave, avisar, onGuardar, o
   const archivoInput = (accept, alElegir) => (
     <input type="file" accept={accept} className="oculto" onChange={(e) => { alElegir(e.target.files[0]); e.target.value = ''; }} />
   );
+  const fotos = p.fotos || [];
+
+  // Varias fotos de una vez: se suben en orden y se agregan una a una.
+  async function subirFotos(lista) {
+    for (const archivo of [...lista].slice(0, MAX_FOTOS - fotos.length)) {
+      await subir('imagen', archivo, (url) => setP((antes) => ({ ...antes, fotos: [...(antes.fotos || []), url] })));
+    }
+  }
 
   async function guardar() {
     const limpio = { ...p, nombre: p.nombre.trim(), precio: Number(p.precio), link: (p.link || '').trim() };
@@ -114,6 +123,22 @@ function Editor({ producto, secciones, nuevo, token, clave, avisar, onGuardar, o
         {p.img && <button className="btn borde" onClick={() => setAjuste({ src: p.img, aj: p.aj, listo: (aj) => cambiar({ aj }) })}>Ajustar</button>}
       </div>
 
+      <div className="campo"><span>Más fotos (opcional, hasta {MAX_FOTOS})</span></div>
+      {fotos.map((f, i) => (
+        <div className="cat-foto" key={f + i}>
+          <img src={f} alt="" />
+          <button className="btn borde" onClick={() => cambiar({ img: f, aj: null, fotos: fotos.map((x, j) => (j === i ? p.img : x)) })}>Usar de portada</button>
+          <button className="cat-x" aria-label="Quitar foto" onClick={() => cambiar({ fotos: fotos.filter((_, j) => j !== i) })}>✕</button>
+        </div>
+      ))}
+      {fotos.length < MAX_FOTOS && (
+        <div className="cat-foto">
+          <label className="btn borde">+ Agregar fotos
+            <input type="file" accept="image/*" multiple className="oculto" onChange={(e) => { const lista = [...e.target.files]; e.target.value = ''; subirFotos(lista); }} />
+          </label>
+        </div>
+      )}
+
       <div className="campo"><span>Video (opcional)</span></div>
       {p.video && <video className="cat-video" src={p.video} controls muted playsInline preload="metadata" />}
       <div className="cat-foto">
@@ -129,7 +154,8 @@ function Editor({ producto, secciones, nuevo, token, clave, avisar, onGuardar, o
       </label>
       <label className="cat-check"><input type="checkbox" checked={p.destacado} onChange={(e) => cambiar({ destacado: e.target.checked })} />Destacado: sale primero en su sección</label>
       <label className="campo"><span>Nombre</span><input value={p.nombre} maxLength={80} onChange={(e) => cambiar({ nombre: e.target.value })} /></label>
-      <label className="campo"><span>Descripción</span><textarea rows={2} maxLength={200} value={p.detalle} onChange={(e) => cambiar({ detalle: e.target.value })} /></label>
+      <label className="campo"><span>Descripción</span><textarea rows={5} maxLength={600} value={p.detalle} onChange={(e) => cambiar({ detalle: e.target.value })} /></label>
+      <label className="campo"><span>Etiqueta (opcional)</span><input value={p.etiqueta || ''} maxLength={30} placeholder="Ej.: Conversable, Oferta" onChange={(e) => cambiar({ etiqueta: e.target.value })} /></label>
       <label className="campo"><span>Precio (déjalo vacío si aún no lo defines)</span><input type="number" inputMode="numeric" min="0" value={p.precio} onChange={(e) => cambiar({ precio: e.target.value })} /></label>
       <label className="cat-check"><input type="checkbox" checked={p.cu} onChange={(e) => cambiar({ cu: e.target.checked })} />Es precio por cada uno (c/u)</label>
       <label className="cat-check"><input type="checkbox" checked={p.envio} onChange={(e) => cambiar({ envio: e.target.checked })} />El envío se cobra aparte</label>
@@ -250,7 +276,7 @@ export default function Productos() {
     return setEditando({
       nuevo: true,
       secciones: secciones.length ? secciones : [{ id: seccion, nombre: 'Productos', visible: true }],
-      producto: { id: nuevoId('p'), nombre: '', detalle: '', precio: '', cu: false, envio: false, img: '', aj: null, video: '', link: '', nombreBase: '', seccion, destacado: false, visible: true, opciones: [] },
+      producto: { id: nuevoId('p'), nombre: '', detalle: '', precio: '', cu: false, envio: false, img: '', aj: null, fotos: [], etiqueta: '', video: '', link: '', nombreBase: '', seccion, destacado: false, visible: true, opciones: [] },
     });
   }
 
