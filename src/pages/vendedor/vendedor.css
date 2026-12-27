@@ -691,7 +691,7 @@
 }
 .cta-primaria.cw-nuevo { width: auto; margin: 0; padding: 10px 18px; }
 .cw-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-.badge-cw-etapa, .badge-cw-verde, .badge-cw-ambar, .badge-cw-rojo, .badge-cw-gris {
+.badge-cw-etapa, .badge-cw-verde, .badge-cw-ambar, .badge-cw-rojo, .badge-cw-gris, .badge-cw-app {
   font-size: 0.68rem;
   font-weight: 600;
   padding: 3px 9px;
@@ -703,6 +703,7 @@
 .badge-cw-ambar { background: #FCF0D0; color: #8A6416; }
 .badge-cw-rojo { background: var(--red-soft); color: var(--red); }
 .badge-cw-gris { background: #EEF2F0; color: var(--muted); }
+.badge-cw-app { background: #EDE7F8; color: #4B2E83; }
 .cw-chip-link { text-decoration: none; cursor: pointer; }
 .cw-chip-link:hover, .cw-chip-link:focus-visible { text-decoration: underline; }
 .badge-cw-etapa { background: #E6ECF3; color: #14263B; }
