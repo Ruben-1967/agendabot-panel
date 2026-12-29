@@ -22,6 +22,7 @@ import Dashboard from './pages/admin/Dashboard';
 import Clientes from './pages/admin/Clientes';
 import TablaCitas from './pages/admin/TablaCitas';
 import Reservas from './pages/admin/Reservas';
+import HorasBox from './pages/admin/HorasBox';
 import ListaEspera from './pages/admin/ListaEspera';
 import CatalogoVisual from './pages/admin/CatalogoVisual';
 import RecordatorioControlAnual from './pages/admin/RecordatorioControlAnual';
@@ -86,6 +87,7 @@ function AppRoutes() {
         <Route index element={<Dashboard />} />
         <Route path="tabla-citas" element={<TablaCitas />} />
         <Route path="reservas" element={<Reservas />} />
+        <Route path="horas-box" element={<HorasBox />} />
         <Route path="configuracion-agenda" element={<ConfiguracionAgenda />} />
         <Route path="profesionales" element={<GestionProfesionales />} />
         <Route path="informacion-negocio" element={<InformacionNegocio />} />
