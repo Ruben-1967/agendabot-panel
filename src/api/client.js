@@ -643,6 +643,8 @@ export const marcarSitioPublicado = (token, id, publicado) => pagos(`/${id}/publ
 export const marcarContratoPorFuera = (token, id, aceptado) => pagos(`/${id}/contrato`, token, { method: 'POST', body: { aceptado } });
 export const guardarDatosContrato = (token, id, data) => pagos(`/${id}/datos-contrato`, token, { method: 'POST', body: data });
 export const editarMontosPaginaPago = (token, id, data) => pagos(`/${id}/montos`, token, { method: 'POST', body: data });
+// Servicios contratados (Anexo 1 del contrato V10, 29-dic): Sí/No y valor por servicio, permanencia y valor de compra.
+export const guardarServiciosPaginaPago = (token, id, data) => pagos(`/${id}/servicios`, token, { method: 'POST', body: data });
 export const fijarPrimerCobroPaginaPago = (token, id, fecha) => pagos(`/${id}/primer-cobro`, token, { method: 'POST', body: { fecha } });
 export const anularPaginaPago = (token, id) => pagos(`/${id}/anular`, token, { method: 'POST' });
 // Casilla "Avisos de cobro" (27-dic): marcar o desmarcar los correos de cobro por pago vencido de este cliente.

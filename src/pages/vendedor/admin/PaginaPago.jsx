@@ -4,6 +4,7 @@ import {
   marcarContratoPorFuera, guardarDatosContrato, editarMontosPaginaPago,
   fijarPrimerCobroPaginaPago,
   cambiarAvisosCobroPaginaPago,
+  guardarServiciosPaginaPago,
 } from '../../../api/client';
 
 // Página de pago por cliente (pago inicial en 2 partes + mensualidad, con Mercado Pago):
@@ -50,9 +51,20 @@ function sumaInicial(v) {
 }
 
 // Formulario para cambiar los montos de una página ya creada. Lo pagado no se toca.
-function FormEditarMontos({ pagina, token, onListo, onCancelar, setError }) {
+// `propuesta` (29-dic): montos con IVA que suman los servicios contratados, para revisarlos antes de guardar.
+function FormEditarMontos({ pagina, token, onListo, onCancelar, setError, propuesta }) {
   const monto = (tipo) => String(pagina.cobros.find((c) => c.tipo === tipo)?.monto ?? 0);
-  const [v, setV] = useState({ inicial1: monto('INICIAL_1'), inicial2: monto('INICIAL_2'), mensual: monto('MENSUAL') });
+  const [v, setV] = useState(() => {
+    const actual = { inicial1: monto('INICIAL_1'), inicial2: monto('INICIAL_2'), mensual: monto('MENSUAL') };
+    if (!propuesta) return actual;
+    const dos = Number(actual.inicial2) > 0;
+    return {
+      cuotas: dos ? 2 : 1,
+      inicial1: String(dos ? Math.ceil(propuesta.inicial / 2) : propuesta.inicial),
+      inicial2: String(dos ? Math.floor(propuesta.inicial / 2) : 0),
+      mensual: String(propuesta.mensual),
+    };
+  });
   const [guardando, setGuardando] = useState(false);
   const bloqueados = Object.fromEntries(pagina.cobros
     .filter((c) => (c.tipo === 'MENSUAL' ? c.estado === 'ACTIVA' && !c.manual : ['PAGADO', 'REVISION'].includes(c.estado)))
@@ -143,6 +155,123 @@ function pedirFechaPrimerCobro(actual) {
   return dia;
 }
 
+// ---------- Servicios contratados (Anexo 1 del contrato V10, Rubén 29-dic) ----------
+// Cada servicio se marca Sí o No con su valor neto acordado con ese cliente. Guardarlo no cambia los
+// cobros: si la suma no calza con la página, se ofrece pasarla a "Editar montos y cuotas".
+const PERIODICIDADES = { MENSUAL: 'Mensual', ANUAL: 'Anual', PRIMER_ANIO: 'Primer año', UNICO: 'Una vez' };
+const conIva = (n) => Math.round(Number(n || 0) * 1.19);
+
+function sumarServicios(items) {
+  const si = items.filter((x) => x.contrata);
+  const mensual = si.filter((x) => x.periodicidad === 'MENSUAL').reduce((s, x) => s + Number(x.valor || 0), 0);
+  const otros = si.filter((x) => x.periodicidad !== 'MENSUAL').reduce((s, x) => s + Number(x.valor || 0), 0);
+  return { mensualNeto: mensual, mensualConIva: conIva(mensual), inicialNeto: mensual + otros, inicialConIva: conIva(mensual + otros) };
+}
+
+function FormServicios({ pagina, token, onListo, onCancelar, setError }) {
+  const s = pagina.servicios;
+  const [items, setItems] = useState(() => s.anexo.items.map((x) => ({ ...x, valor: String(x.valor ?? 0) })));
+  const [permanencia, setPermanencia] = useState(s.anexo.permanenciaMeses ? String(s.anexo.permanenciaMeses) : '');
+  const [compra, setCompra] = useState(s.anexo.valorCompra ? String(s.anexo.valorCompra) : '');
+  const [guardando, setGuardando] = useState(false);
+  const suma = sumarServicios(items);
+  const cambiar = (clave, campo, valor) => setItems(items.map((x) => (x.clave === clave ? { ...x, [campo]: valor } : x)));
+
+  async function guardar(e) {
+    e.preventDefault();
+    if (pagina.contrato && s.contratoConAnexo && !window.confirm('El cliente ya aceptó el contrato. Los cambios quedan como un anexo nuevo que debe aceptar en su página. ¿Guardar?')) return;
+    setGuardando(true);
+    setError('');
+    try {
+      await guardarServiciosPaginaPago(token, pagina.id, {
+        items: items.map((x) => ({ ...x, valor: Number(x.valor || 0) })), // el backend ignora nombre, cláusula y planes
+        permanenciaMeses: permanencia,
+        valorCompra: compra,
+      });
+      await onListo();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  return (
+    <form className="form-vendedor cw-form" onSubmit={guardar}>
+      {items.map((x) => (
+        <fieldset key={x.clave} style={{ border: '1px solid var(--line, #e5e0d3)', borderRadius: 12, padding: '10px 12px', margin: '0 0 10px', opacity: x.contrata ? 1 : 0.65 }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, margin: 0 }}>
+            <input type="checkbox" checked={x.contrata} onChange={(e) => cambiar(x.clave, 'contrata', e.target.checked)} />
+            {x.nombre} <span className="texto-muted" style={{ fontWeight: 400 }}>cl. {x.clausula}</span>
+          </label>
+          {x.contrata && (
+            <div className="cw-grilla" style={{ marginTop: 8 }}>
+              <label>Plan o detalle
+                {x.planes
+                  ? (
+                    <select value={x.plan} onChange={(e) => cambiar(x.clave, 'plan', e.target.value)}>
+                      {!x.planes.includes(x.plan) && x.plan && <option value={x.plan}>{x.plan}</option>}
+                      {x.planes.map((p) => <option key={p} value={p}>{p}</option>)}
+                    </select>
+                  )
+                  : <input value={x.plan} maxLength={160} onChange={(e) => cambiar(x.clave, 'plan', e.target.value)} />}
+              </label>
+              <label>Valor neto (0 = incluido)
+                <input inputMode="numeric" value={x.valor} onChange={(e) => cambiar(x.clave, 'valor', soloDigitos(e.target.value))} />
+              </label>
+              <label>Periodicidad
+                <select value={x.periodicidad} onChange={(e) => cambiar(x.clave, 'periodicidad', e.target.value)}>
+                  {Object.entries(PERIODICIDADES).map(([k, t]) => <option key={k} value={k}>{t}</option>)}
+                </select>
+              </label>
+              {['hosting', 'dominio', 'hostingApp'].includes(x.clave) && (
+                <label>Renovación<input value={x.renovacion} maxLength={160} placeholder="Ej.: 0,9 UF al año" onChange={(e) => cambiar(x.clave, 'renovacion', e.target.value)} /></label>
+              )}
+              <label>Inicio<input type="date" value={x.inicio} onChange={(e) => cambiar(x.clave, 'inicio', e.target.value)} /></label>
+              <label>Condiciones especiales<input value={x.condiciones} maxLength={160} placeholder="Opcional" onChange={(e) => cambiar(x.clave, 'condiciones', e.target.value)} /></label>
+            </div>
+          )}
+        </fieldset>
+      ))}
+      <div className="cw-grilla">
+        <label>Permanencia mínima (meses)<input inputMode="numeric" value={permanencia} placeholder="Ninguna" onChange={(e) => setPermanencia(soloDigitos(e.target.value))} /></label>
+        <label>Valor de compra del sitio (neto)<input inputMode="numeric" value={compra} placeholder="Sin definir" onChange={(e) => setCompra(soloDigitos(e.target.value))} /></label>
+      </div>
+      <p className="texto-ayuda" style={{ marginBottom: 12 }}>
+        Mensualidad {plata(suma.mensualNeto)} + IVA ({plata(suma.mensualConIva)}). Primer pago {plata(suma.inicialNeto)} + IVA ({plata(suma.inicialConIva)}): el primer mes más lo anual y lo de una vez.
+        {' '}Valores netos. Guardar no cambia los cobros de la página.
+      </p>
+      <div className="cw-acciones">
+        <button className="cta-primaria" type="submit" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar servicios'}</button>
+        <button className="cta-secundaria" type="button" onClick={onCancelar}>Cancelar</button>
+      </div>
+    </form>
+  );
+}
+
+// Resumen de los servicios bajo los datos del contrato, y aviso si la mensualidad no calza.
+function ResumenServicios({ pagina, onUsarMontos }) {
+  const s = pagina.servicios;
+  if (!s) return null;
+  const si = s.anexo.items.filter((x) => x.contrata);
+  const mensual = pagina.cobros.find((c) => c.tipo === 'MENSUAL');
+  const noCalza = s.guardados && mensual && !['ACTIVA'].includes(mensual.estado) && mensual.monto !== s.calculo.mensualConIva;
+  return (
+    <p className="texto-ayuda" style={{ margin: '0 0 8px' }}>
+      <strong>Servicios:</strong> {si.map((x) => x.nombre).join(', ') || 'ninguno'} · {plata(s.calculo.mensualNeto)} + IVA al mes
+      {!s.guardados && <> <span className="badge-cw-gris">Sin guardar: valores de lista</span></>}
+      {s.anexoPendiente && <> <span className="badge-cw-ambar">Anexo nuevo sin aceptar</span></>}
+      {!s.contratoConAnexo && <> <span className="badge-cw-gris">Aceptó la V9: el anexo es solo interno</span></>}
+      {noCalza && (
+        <>
+          <br />La mensualidad de la página es {plata(mensual.monto)} y los servicios suman {plata(s.calculo.mensualConIva)} con IVA.{' '}
+          <button type="button" className="btn-link" onClick={onUsarMontos}>Pasar a montos y cuotas</button>
+        </>
+      )}
+    </p>
+  );
+}
+
 const CAMPOS_CONTRATO = [
   ['razonSocial', 'Nombre o razón social'], ['rut', 'RUT'], ['domicilio', 'Domicilio'], ['email', 'Correo'], ['nombre', 'Quién acepta'],
 ];
@@ -152,6 +281,8 @@ export function TarjetaPagina({ pagina, token, onCambio, setError, conNombre = f
   const [ocupado, setOcupado] = useState(false);
   const [datos, setDatos] = useState(null); // datos del contrato en edición
   const [editando, setEditando] = useState(false);
+  const [propuesta, setPropuesta] = useState(null); // montos que suman los servicios, para "Editar montos y cuotas"
+  const [editandoServicios, setEditandoServicios] = useState(false);
   const { cliente } = pagina;
 
   async function hacer(accion, confirmacion) {
@@ -235,6 +366,25 @@ export function TarjetaPagina({ pagina, token, onCambio, setError, conNombre = f
           )}
         </p>
       )}
+      {pagina.pais === 'CL' && (
+        <ResumenServicios
+          pagina={pagina}
+          onUsarMontos={() => {
+            setPropuesta({ mensual: pagina.servicios.calculo.mensualConIva, inicial: pagina.servicios.calculo.inicialConIva });
+            setEditandoServicios(false);
+            setEditando(true);
+          }}
+        />
+      )}
+      {editandoServicios && (
+        <FormServicios
+          pagina={pagina}
+          token={token}
+          setError={setError}
+          onCancelar={() => setEditandoServicios(false)}
+          onListo={async () => { setEditandoServicios(false); await onCambio(); }}
+        />
+      )}
       {datos && !pagina.contrato && (
         <form
           className="form-vendedor cw-form"
@@ -251,11 +401,13 @@ export function TarjetaPagina({ pagina, token, onCambio, setError, conNombre = f
       )}
       {editando && (
         <FormEditarMontos
+          key={propuesta ? `p${propuesta.mensual}-${propuesta.inicial}` : 'actual'}
           pagina={pagina}
           token={token}
           setError={setError}
-          onCancelar={() => setEditando(false)}
-          onListo={async () => { setEditando(false); await onCambio(); }}
+          propuesta={propuesta}
+          onCancelar={() => { setEditando(false); setPropuesta(null); }}
+          onListo={async () => { setEditando(false); setPropuesta(null); await onCambio(); }}
         />
       )}
       <div className="cw-tabla-scroll">
@@ -297,7 +449,12 @@ export function TarjetaPagina({ pagina, token, onCambio, setError, conNombre = f
       <div className="cw-acciones" style={{ alignItems: 'baseline' }}>
         <button type="button" className="cta-secundaria" onClick={copiar}>{copiado ? '¡Copiado!' : 'Copiar enlace'}</button>
         <a className="cta-secundaria" href={pagina.link} target="_blank" rel="noreferrer">Ver página</a>
-        <button type="button" className="cta-secundaria" disabled={ocupado} onClick={() => setEditando(!editando)}>
+        {pagina.pais === 'CL' && pagina.servicios && (
+          <button type="button" className="cta-secundaria" disabled={ocupado} onClick={() => setEditandoServicios(!editandoServicios)}>
+            {editandoServicios ? 'Cerrar servicios' : 'Servicios contratados'}
+          </button>
+        )}
+        <button type="button" className="cta-secundaria" disabled={ocupado} onClick={() => { setPropuesta(null); setEditando(!editando); }}>
           {editando ? 'Cerrar edición' : 'Editar montos y cuotas'}
         </button>
         {sinActivar && (
