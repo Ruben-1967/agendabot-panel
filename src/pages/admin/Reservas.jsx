@@ -50,7 +50,9 @@ export default function Reservas() {
   if (!datos) return <p>{error || 'Cargando…'}</p>;
 
   const dias = Array.from({ length: DIAS_VISIBLES }, (_, i) => sumar(desde, i));
-  const filas = datos.cabanas.flatMap((c) => Array.from({ length: c.cantidad }, (_, i) => ({ tipo: c.nombre, numero: i + 1 })));
+  // numeros (29-dic): los números propios del negocio (Visita Quillón: 1 al 16); sin ellos, 1..cantidad.
+  const filas = datos.cabanas.flatMap((c) => (c.numeros?.length ? c.numeros : Array.from({ length: c.cantidad }, (_, i) => i + 1))
+    .map((numero) => ({ tipo: c.nombre, numero })));
   const reservaEn = (fila, dia) => datos.reservas.find((r) => r.tipo === fila.tipo && r.numero === fila.numero
     && r.llegada <= dia && dia < sumar(r.llegada, r.noches));
   const pendientes = datos.reservas.filter((r) => r.estado === 'PENDIENTE');
@@ -113,7 +115,7 @@ export default function Reservas() {
           <tbody>
             {filas.map((fila) => (
               <tr key={`${fila.tipo}-${fila.numero}`}>
-                <th>{fila.tipo.replace('Cabaña ', '')} · N° {fila.numero}</th>
+                <th>{fila.tipo} · N° {fila.numero}</th>
                 {dias.map((d) => {
                   const r = reservaEn(fila, d);
                   return (
