@@ -161,11 +161,19 @@ function pedirFechaPrimerCobro(actual) {
 const PERIODICIDADES = { MENSUAL: 'Mensual', ANUAL: 'Anual', PRIMER_ANIO: 'Primer año', UNICO: 'Una vez' };
 const conIva = (n) => Math.round(Number(n || 0) * 1.19);
 
-// Misma cuenta que calcularAnexo del backend (src/lib/anexoServicios.js): lo que está en meses gratis
-// no entra al primer pago ni a la mensualidad inicial (Rubén, 29-dic).
-function sumarServicios(items) {
+// Misma cuenta que calcularAnexo del backend (src/lib/anexoServicios.js): lo que está en meses gratis,
+// o con fecha de inicio posterior al inicio del contrato, no entra al primer pago ni a la mensualidad
+// inicial (Rubén, 29-dic, Mezam: la app con inicio 4 meses después se paga desde el mes 5).
+const mesesEntre = (desde, hasta) => {
+  const [y1, m1, d1] = desde.split('-').map(Number);
+  const [y2, m2, d2] = hasta.split('-').map(Number);
+  return (y2 - y1) * 12 + (m2 - m1) - (d2 < d1 ? 1 : 0);
+};
+const diaChile = (f) => (f ? new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago' }).format(new Date(f)) : '');
+function sumarServicios(items, desde) {
   const si = items.filter((x) => x.contrata);
-  const gratis = (x) => Number(x.mesesGratis || 0);
+  const base = [...si.map((x) => x.inicio).filter(Boolean), diaChile(desde)].filter(Boolean).sort()[0];
+  const gratis = (x) => Math.max(Number(x.mesesGratis || 0), base && x.inicio ? Math.max(0, mesesEntre(base, x.inicio)) : 0);
   const suma = (lista) => lista.reduce((t, x) => t + Number(x.valor || 0), 0);
   const mensuales = si.filter((x) => x.periodicidad === 'MENSUAL');
   const alMes = (mes) => suma(mensuales.filter((x) => gratis(x) < mes));
@@ -190,7 +198,7 @@ function FormServicios({ pagina, token, onListo, onCancelar, setError }) {
   const [permanencia, setPermanencia] = useState(s.anexo.permanenciaMeses ? String(s.anexo.permanenciaMeses) : '');
   const [compra, setCompra] = useState(s.anexo.valorCompra ? String(s.anexo.valorCompra) : '');
   const [guardando, setGuardando] = useState(false);
-  const suma = sumarServicios(items);
+  const suma = sumarServicios(items, pagina.creadoEn);
   const cambiar = (clave, campo, valor) => setItems(items.map((x) => (x.clave === clave ? { ...x, [campo]: valor } : x)));
 
   async function guardar(e) {
@@ -246,7 +254,7 @@ function FormServicios({ pagina, token, onListo, onCancelar, setError }) {
               {['hosting', 'dominio', 'hostingApp'].includes(x.clave) && (
                 <label>Renovación<input value={x.renovacion} maxLength={160} placeholder="Ej.: 0,9 UF al año" onChange={(e) => cambiar(x.clave, 'renovacion', e.target.value)} /></label>
               )}
-              <label>Inicio<input type="date" value={x.inicio} onChange={(e) => cambiar(x.clave, 'inicio', e.target.value)} /></label>
+              <label>Inicio (si parte después, no entra al primer pago)<input type="date" value={x.inicio} onChange={(e) => cambiar(x.clave, 'inicio', e.target.value)} /></label>
               <label>Condiciones especiales<input value={x.condiciones} maxLength={160} placeholder="Opcional" onChange={(e) => cambiar(x.clave, 'condiciones', e.target.value)} /></label>
             </div>
           )}
@@ -291,7 +299,10 @@ function ResumenServicios({ pagina, onUsarMontos, onEditarServicios }) {
   const noCalza = s.guardados && mensual && !['ACTIVA'].includes(mensual.estado) && mensual.monto !== mensualInicial;
   return (
     <p className="texto-ayuda" style={{ margin: '0 0 8px' }}>
-      <strong>Servicios:</strong> {si.map((x) => (x.mesesGratis ? `${x.nombre} (${x.mesesGratis} ${x.mesesGratis === 1 ? 'mes' : 'meses'} gratis)` : x.nombre)).join(', ') || 'ninguno'}
+      <strong>Servicios:</strong> {si.map((x) => {
+        const n = (c.sinCobro || {})[x.clave] || x.mesesGratis || 0;
+        return n ? `${x.nombre} (${n} ${n === 1 ? 'mes' : 'meses'} sin cobro)` : x.nombre;
+      }).join(', ') || 'ninguno'}
       {' '}· {plata(c.mensualInicialNeto ?? c.mensualNeto)} + IVA al mes{subidas.length > 0 && `; ${textoSubidas(subidas)}`}
       {!s.guardados && <> <span className="badge-cw-gris">Sin guardar: valores de lista</span></>}
       {s.anexoPendiente && <> <span className="badge-cw-ambar">Anexo nuevo sin aceptar</span></>}
