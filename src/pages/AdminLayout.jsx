@@ -115,8 +115,11 @@ export default function AdminLayout() {
           Totem<span className="accent">system</span>
         </div>
         <nav>
-          {!usuario?.panelReservas && <NavLink to="/admin" end>Dashboard</NavLink>}
-          {usuario?.panelReservas ? (
+          {!usuario?.panelReservas && !usuario?.panelHorasBox && <NavLink to="/admin" end>Dashboard</NavLink>}
+          {usuario?.panelHorasBox ? (
+            // Centro que arrienda boxes por hora (2026-12-29): solo la pantalla para tachar horas.
+            <NavLink to="/admin/horas-box">Horas de los boxes</NavLink>
+          ) : usuario?.panelReservas ? (
             <NavLink to="/admin/reservas">Reservas</NavLink>
           ) : usuario?.panelReducido ? (
             // Demo de un prospecto con agenda propia: solo lo de su agenda.
@@ -165,7 +168,7 @@ export default function AdminLayout() {
           )}
           {/* Con WhatsApp ya conectado sigue visible (2026-12-24): desde ahí se agrega un
               segundo número para el mismo asistente y la misma agenda. */}
-          {!usuario?.panelReducido && (
+          {!usuario?.panelReducido && !usuario?.panelHorasBox && (
             <NavLink to="/admin/conectar-whatsapp">{usuario?.whatsappConectado ? 'Números de WhatsApp' : 'Conectar WhatsApp'}</NavLink>
           )}
           {/* Instagram Direct como canal nuevo (2026-09-08): arquitectura general,
@@ -193,7 +196,8 @@ export default function AdminLayout() {
       </aside>
       <main className="contenido">
         {/* Con reservas por noche el Dashboard de citas no aplica. */}
-        {usuario?.panelReservas && /^\/admin\/?$/.test(pathname) ? <Navigate to="/admin/reservas" replace /> : <Outlet />}
+        {usuario?.panelHorasBox && /^\/admin\/?$/.test(pathname) ? <Navigate to="/admin/horas-box" replace />
+          : usuario?.panelReservas && /^\/admin\/?$/.test(pathname) ? <Navigate to="/admin/reservas" replace /> : <Outlet />}
       </main>
     </div>
   );

@@ -740,3 +740,12 @@ export function crearReservaNoche(token, datos) {
 export function cambiarReservaNoche(token, id, estado) {
   return apiFetch(`/reservas-noche/${id}`, { method: 'PATCH', token, body: { estado } });
 }
+
+// Horas de los boxes (2026-12-29): el centro tacha las horas tomadas y su app las muestra ocupadas.
+export function fetchHorasBox(token) {
+  return apiFetch('/horas-box-admin', { token });
+}
+
+export function marcarHoraBox(token, datos) {
+  return apiFetch('/horas-box-admin/marcar', { method: 'POST', token, body: datos });
+}

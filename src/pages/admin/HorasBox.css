@@ -1,0 +1,18 @@
+.horas-box-ayuda { color: var(--muted); font-size: 0.88rem; max-width: 640px; }
+.horas-box-error { color: var(--red); background: var(--red-soft); padding: 10px 12px; border-radius: 8px; }
+.horas-box-boxes { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 6px; }
+.horas-box button { padding: 8px 14px; border-radius: 8px; border: 1px solid var(--teal-deep); background: transparent; color: var(--teal-deep); cursor: pointer; font-weight: 600; }
+.horas-box-boxes button.on { background: var(--teal-deep); color: #fff; }
+.horas-box button:disabled { opacity: 0.45; cursor: default; }
+.horas-box-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 10px 0 14px; }
+.horas-box-cuenta { color: var(--muted); font-size: 0.85rem; }
+.horas-box-tabla { overflow-x: auto; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+.horas-box-tabla table { border-collapse: collapse; width: 100%; font-size: 0.8rem; }
+.horas-box-tabla th, .horas-box-tabla td { border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); padding: 3px; text-align: center; white-space: nowrap; }
+.horas-box-tabla thead th { padding: 6px 4px; text-transform: capitalize; }
+.horas-box-tabla tbody th { position: sticky; left: 0; background: var(--card); padding: 4px 8px; }
+.horas-box-tabla td.cerrada { background: repeating-linear-gradient(45deg, transparent, transparent 4px, var(--line) 4px, var(--line) 5px); }
+.horas-box-tabla td button { width: 100%; min-width: 64px; height: 34px; padding: 0 4px; border: 0; border-radius: 6px; font-size: 0.75rem; }
+.horas-box-tabla td button.libre { background: transparent; color: var(--muted); font-weight: 400; }
+.horas-box-tabla td button.libre:hover { background: var(--teal-soft); }
+.horas-box-tabla td button.tomada { background: var(--teal-deep); color: #fff; text-decoration: line-through; }
