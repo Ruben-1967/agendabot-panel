@@ -161,12 +161,28 @@ function pedirFechaPrimerCobro(actual) {
 const PERIODICIDADES = { MENSUAL: 'Mensual', ANUAL: 'Anual', PRIMER_ANIO: 'Primer año', UNICO: 'Una vez' };
 const conIva = (n) => Math.round(Number(n || 0) * 1.19);
 
+// Misma cuenta que calcularAnexo del backend (src/lib/anexoServicios.js): lo que está en meses gratis
+// no entra al primer pago ni a la mensualidad inicial (Rubén, 29-dic).
 function sumarServicios(items) {
   const si = items.filter((x) => x.contrata);
-  const mensual = si.filter((x) => x.periodicidad === 'MENSUAL').reduce((s, x) => s + Number(x.valor || 0), 0);
-  const otros = si.filter((x) => x.periodicidad !== 'MENSUAL').reduce((s, x) => s + Number(x.valor || 0), 0);
-  return { mensualNeto: mensual, mensualConIva: conIva(mensual), inicialNeto: mensual + otros, inicialConIva: conIva(mensual + otros) };
+  const gratis = (x) => Number(x.mesesGratis || 0);
+  const suma = (lista) => lista.reduce((t, x) => t + Number(x.valor || 0), 0);
+  const mensuales = si.filter((x) => x.periodicidad === 'MENSUAL');
+  const alMes = (mes) => suma(mensuales.filter((x) => gratis(x) < mes));
+  const mensual = suma(mensuales);
+  const inicialMes = alMes(1);
+  const otros = suma(si.filter((x) => x.periodicidad !== 'MENSUAL' && !gratis(x)));
+  const meses = [...new Set(mensuales.filter((x) => gratis(x) > 0 && Number(x.valor) > 0).map((x) => gratis(x) + 1))].sort((a, b) => a - b);
+  return {
+    mensualNeto: mensual,
+    mensualInicialNeto: inicialMes,
+    mensualInicialConIva: conIva(inicialMes),
+    inicialNeto: inicialMes + otros,
+    inicialConIva: conIva(inicialMes + otros),
+    subidas: meses.map((desdeMes) => ({ desdeMes, mensualNeto: alMes(desdeMes) })),
+  };
 }
+const textoSubidas = (subidas) => subidas.map((x) => `desde el mes ${x.desdeMes}, ${plata(x.mensualNeto)} + IVA`).join('; ');
 
 function FormServicios({ pagina, token, onListo, onCancelar, setError }) {
   const s = pagina.servicios;
@@ -184,7 +200,7 @@ function FormServicios({ pagina, token, onListo, onCancelar, setError }) {
     setError('');
     try {
       await guardarServiciosPaginaPago(token, pagina.id, {
-        items: items.map((x) => ({ ...x, valor: Number(x.valor || 0) })), // el backend ignora nombre, cláusula y planes
+        items: items.map((x) => ({ ...x, valor: Number(x.valor || 0), mesesGratis: Number(x.mesesGratis || 0) })), // el backend ignora nombre, cláusula y planes
         permanenciaMeses: permanencia,
         valorCompra: compra,
       });
@@ -219,6 +235,9 @@ function FormServicios({ pagina, token, onListo, onCancelar, setError }) {
               <label>Valor neto (0 = incluido)
                 <input inputMode="numeric" value={x.valor} onChange={(e) => cambiar(x.clave, 'valor', soloDigitos(e.target.value))} />
               </label>
+              <label>Meses gratis (no entran al primer pago)
+                <input inputMode="numeric" value={x.mesesGratis ? String(x.mesesGratis) : ''} placeholder="0" onChange={(e) => cambiar(x.clave, 'mesesGratis', soloDigitos(e.target.value))} />
+              </label>
               <label>Periodicidad
                 <select value={x.periodicidad} onChange={(e) => cambiar(x.clave, 'periodicidad', e.target.value)}>
                   {Object.entries(PERIODICIDADES).map(([k, t]) => <option key={k} value={k}>{t}</option>)}
@@ -238,7 +257,8 @@ function FormServicios({ pagina, token, onListo, onCancelar, setError }) {
         <label>Valor de compra del sitio (neto)<input inputMode="numeric" value={compra} placeholder="Sin definir" onChange={(e) => setCompra(soloDigitos(e.target.value))} /></label>
       </div>
       <p className="texto-ayuda" style={{ marginBottom: 12 }}>
-        Mensualidad {plata(suma.mensualNeto)} + IVA ({plata(suma.mensualConIva)}). Primer pago {plata(suma.inicialNeto)} + IVA ({plata(suma.inicialConIva)}): el primer mes más lo anual y lo de una vez.
+        Mensualidad {plata(suma.mensualInicialNeto)} + IVA ({plata(suma.mensualInicialConIva)}){suma.subidas.length > 0 && `; ${textoSubidas(suma.subidas)}`}.
+        {' '}Primer pago {plata(suma.inicialNeto)} + IVA ({plata(suma.inicialConIva)}): el primer mes más lo anual y lo de una vez, sin lo que está en meses gratis.
         {' '}Valores netos. Guardar no cambia los cobros de la página.
       </p>
       <div className="cw-acciones">
@@ -255,16 +275,23 @@ function ResumenServicios({ pagina, onUsarMontos }) {
   if (!s) return null;
   const si = s.anexo.items.filter((x) => x.contrata);
   const mensual = pagina.cobros.find((c) => c.tipo === 'MENSUAL');
-  const noCalza = s.guardados && mensual && !['ACTIVA'].includes(mensual.estado) && mensual.monto !== s.calculo.mensualConIva;
+  const c = s.calculo;
+  const mensualInicial = c.mensualInicialConIva ?? c.mensualConIva;
+  const subidas = c.subidas || [];
+  const noCalza = s.guardados && mensual && !['ACTIVA'].includes(mensual.estado) && mensual.monto !== mensualInicial;
   return (
     <p className="texto-ayuda" style={{ margin: '0 0 8px' }}>
-      <strong>Servicios:</strong> {si.map((x) => x.nombre).join(', ') || 'ninguno'} · {plata(s.calculo.mensualNeto)} + IVA al mes
+      <strong>Servicios:</strong> {si.map((x) => (x.mesesGratis ? `${x.nombre} (${x.mesesGratis} ${x.mesesGratis === 1 ? 'mes' : 'meses'} gratis)` : x.nombre)).join(', ') || 'ninguno'}
+      {' '}· {plata(c.mensualInicialNeto ?? c.mensualNeto)} + IVA al mes{subidas.length > 0 && `; ${textoSubidas(subidas)}`}
       {!s.guardados && <> <span className="badge-cw-gris">Sin guardar: valores de lista</span></>}
       {s.anexoPendiente && <> <span className="badge-cw-ambar">Anexo nuevo sin aceptar</span></>}
       {!s.contratoConAnexo && <> <span className="badge-cw-gris">Aceptó la V9: el anexo es solo interno</span></>}
+      {subidas.length > 0 && mensual && (
+        <><br />Cuando terminen los meses gratis, hay que subir la mensualidad a mano en "Editar montos y cuotas".</>
+      )}
       {noCalza && (
         <>
-          <br />La mensualidad de la página es {plata(mensual.monto)} y los servicios suman {plata(s.calculo.mensualConIva)} con IVA.{' '}
+          <br />La mensualidad de la página es {plata(mensual.monto)} y los servicios suman {plata(mensualInicial)} con IVA.{' '}
           <button type="button" className="btn-link" onClick={onUsarMontos}>Pasar a montos y cuotas</button>
         </>
       )}
@@ -370,7 +397,8 @@ export function TarjetaPagina({ pagina, token, onCambio, setError, conNombre = f
         <ResumenServicios
           pagina={pagina}
           onUsarMontos={() => {
-            setPropuesta({ mensual: pagina.servicios.calculo.mensualConIva, inicial: pagina.servicios.calculo.inicialConIva });
+            const c = pagina.servicios.calculo;
+            setPropuesta({ mensual: c.mensualInicialConIva ?? c.mensualConIva, inicial: c.inicialConIva });
             setEditandoServicios(false);
             setEditando(true);
           }}
