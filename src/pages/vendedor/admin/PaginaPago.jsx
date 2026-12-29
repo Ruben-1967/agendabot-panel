@@ -270,9 +270,19 @@ function FormServicios({ pagina, token, onListo, onCancelar, setError }) {
 }
 
 // Resumen de los servicios bajo los datos del contrato, y aviso si la mensualidad no calza.
-function ResumenServicios({ pagina, onUsarMontos }) {
+function ResumenServicios({ pagina, onUsarMontos, onEditarServicios }) {
   const s = pagina.servicios;
   if (!s) return null;
+  // 29-dic (caso Mezam): sin servicios guardados el contrato no muestra anexo y el cliente no puede aceptarlo.
+  if (!s.guardados && !pagina.contrato) {
+    return (
+      <p className="texto-ayuda" style={{ margin: '0 0 8px' }}>
+        <span className="badge-cw-ambar">Faltan los servicios contratados</span>{' '}
+        El cliente no puede aceptar el contrato hasta que los guardes.{' '}
+        <button type="button" className="btn-link" onClick={onEditarServicios}>Cargar servicios</button>
+      </p>
+    );
+  }
   const si = s.anexo.items.filter((x) => x.contrata);
   const mensual = pagina.cobros.find((c) => c.tipo === 'MENSUAL');
   const c = s.calculo;
@@ -402,6 +412,7 @@ export function TarjetaPagina({ pagina, token, onCambio, setError, conNombre = f
             setEditandoServicios(false);
             setEditando(true);
           }}
+          onEditarServicios={() => { setEditando(false); setEditandoServicios(true); }}
         />
       )}
       {editandoServicios && (
