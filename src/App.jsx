@@ -19,6 +19,7 @@ import ConectarWhatsApp from './pages/admin/ConectarWhatsApp';
 import ConectarInstagram from './pages/admin/ConectarInstagram';
 import ConectarFacebook from './pages/admin/ConectarFacebook';
 import Dashboard from './pages/admin/Dashboard';
+import DashboardReservas from './pages/admin/DashboardReservas';
 import Clientes from './pages/admin/Clientes';
 import TablaCitas from './pages/admin/TablaCitas';
 import Reservas from './pages/admin/Reservas';
@@ -84,7 +85,7 @@ function AppRoutes() {
           </ProtectedRoute>
         }
       >
-        <Route index element={<Dashboard />} />
+        <Route index element={<InicioAdmin />} />
         <Route path="tabla-citas" element={<TablaCitas />} />
         <Route path="reservas" element={<Reservas />} />
         <Route path="horas-box" element={<HorasBox />} />
@@ -252,6 +253,12 @@ function AppRoutes() {
 
     </Routes>
   );
+}
+
+// Con reservas por noche el Dashboard muestra reservas y no citas.
+function InicioAdmin() {
+  const { usuario } = useAuth();
+  return usuario?.panelReservas ? <DashboardReservas /> : <Dashboard />;
 }
 
 export default function App() {
