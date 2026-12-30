@@ -4,15 +4,22 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useOutletContext } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { CLAVE_ULTIMO_PANEL } from './ClienteLayout';
+import { fetchNumerosWhatsApp } from '../../api/client';
 
 const esIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
 
 export default function Mas() {
-  const { resumen, setClave } = useOutletContext();
+  const { resumen, setClave, token } = useOutletContext();
   const { cerrarSesion } = useAuth();
   const navigate = useNavigate();
   const [instalador, setInstalador] = useState(null);
   const [verPasos, setVerPasos] = useState(false);
+  const [conWhatsApp, setConWhatsApp] = useState(false);
+
+  // La lista de números excluidos solo aplica a quien tiene su WhatsApp conectado.
+  useEffect(() => {
+    fetchNumerosWhatsApp(token).then((r) => setConWhatsApp(r.numeros.length > 0)).catch(() => null);
+  }, [token]);
 
   useEffect(() => {
     const guardar = (e) => { e.preventDefault(); setInstalador(e); };
@@ -84,6 +91,12 @@ export default function Mas() {
           <span className="miniatura">⭐</span>
           <span>Reseñas y QR<small>Reseñas en Google y piezas con QR para tu local</small></span>
         </Link>
+        {conWhatsApp && (
+          <Link to="/cliente/excluidos">
+            <span className="miniatura">🔕</span>
+            <span>Números que no contesta<small>Familiares o amigos que atiendes tú</small></span>
+          </Link>
+        )}
         <button onClick={salir}>
           <span className="miniatura">🚪</span>
           <span>Cerrar sesión</span>

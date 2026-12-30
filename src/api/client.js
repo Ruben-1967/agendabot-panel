@@ -749,3 +749,14 @@ export function fetchHorasBox(token) {
 export function marcarHoraBox(token, datos) {
   return apiFetch('/horas-box-admin/marcar', { method: 'POST', token, body: datos });
 }
+
+// ---------- Números que el asistente no contesta (30-dic-2026) ----------
+export function fetchNumerosExcluidos(token) {
+  return apiFetch('/empresa/whatsapp/excluidos', { token });
+}
+export function excluirNumero(token, { telefono, nombre }) {
+  return apiFetch('/empresa/whatsapp/excluidos', { method: 'POST', body: { telefono, nombre }, token });
+}
+export function quitarNumeroExcluido(token, id) {
+  return apiFetch(`/empresa/whatsapp/excluidos/${id}`, { method: 'DELETE', token });
+}

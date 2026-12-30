@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { conectarWhatsApp, fetchNumerosWhatsApp, desconectarNumeroWhatsApp } from '../../api/client';
+import NumerosExcluidos from '../../components/NumerosExcluidos';
 import './ConectarWhatsApp.css';
 
 const SDK_SRC = 'https://connect.facebook.net/es_LA/sdk.js';
@@ -532,6 +533,8 @@ export default function ConectarWhatsApp() {
           {conectando ? 'Conectando…' : 'Conectar WhatsApp Business'}
         </button>
       )}
+
+      {numeros && numeros.some((n) => n.principal) && <NumerosExcluidos token={token} />}
 
       <p className="nota-numero-nuevo">
         Si deseas un número nuevo, dedicado exclusivamente al chat de IA, por favor nos comentas y

@@ -482,6 +482,11 @@ export default function ChatsEnVivo() {
                   <div className="bot-estado">
                     {!conversacionSeleccionada.botSilenciado && <span className="status-online">🤖 Bot activo</span>}
                     {conversacionSeleccionada.botSilenciado === 'MANUAL' && <span className="status-online">🔇 Bot silenciado</span>}
+                    {conversacionSeleccionada.botSilenciado === 'EXCLUIDO' && (
+                      <span className="status-online" title="Está en la lista de números que el asistente no contesta (Números de WhatsApp).">
+                        🔕 En tu lista: el bot no contesta
+                      </span>
+                    )}
                     {conversacionSeleccionada.botSilenciado === 'CLIENTE_WEB' && (
                       <span
                         className="status-online"
@@ -490,7 +495,7 @@ export default function ChatsEnVivo() {
                         🔇 Bot silenciado (prospecto en negociación)
                       </span>
                     )}
-                    {conversacionSeleccionada.botSilenciado !== 'CLIENTE_WEB' && (
+                    {!['CLIENTE_WEB', 'EXCLUIDO'].includes(conversacionSeleccionada.botSilenciado) && (
                       <button
                         type="button"
                         className="btn-bot-silencio"
