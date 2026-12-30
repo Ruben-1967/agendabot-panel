@@ -115,12 +115,21 @@ export default function AdminLayout() {
           Totem<span className="accent">system</span>
         </div>
         <nav>
-          {!usuario?.panelReservas && !usuario?.panelHorasBox && <NavLink to="/admin" end>Dashboard</NavLink>}
+          {(!usuario?.panelReservas || !usuario?.panelReducido) && !usuario?.panelHorasBox && <NavLink to="/admin" end>Dashboard</NavLink>}
           {usuario?.panelHorasBox ? (
             // Centro que arrienda boxes por hora (2026-12-29): solo la pantalla para tachar horas.
             <NavLink to="/admin/horas-box">Horas de los boxes</NavLink>
           ) : usuario?.panelReservas ? (
-            <NavLink to="/admin/reservas">Reservas</NavLink>
+            <>
+              <NavLink to="/admin/reservas">Reservas</NavLink>
+              {/* Cliente real con reservas (2026-12-30, Visita Quillón); la demo sigue reducida. */}
+              {!usuario?.panelReducido && (
+                <>
+                  <NavLink to="/admin/informacion-negocio">Información del negocio</NavLink>
+                  <NavLink to="/admin/catalogo-visual">Catálogo visual</NavLink>
+                </>
+              )}
+            </>
           ) : usuario?.panelReducido ? (
             // Demo de un prospecto con agenda propia: solo lo de su agenda.
             <>
@@ -195,9 +204,9 @@ export default function AdminLayout() {
         </div>
       </aside>
       <main className="contenido">
-        {/* Con reservas por noche el Dashboard de citas no aplica. */}
+        {/* La demo de reservas no tiene Dashboard; el cliente real ve el de reservas (App.jsx). */}
         {usuario?.panelHorasBox && /^\/admin\/?$/.test(pathname) ? <Navigate to="/admin/horas-box" replace />
-          : usuario?.panelReservas && /^\/admin\/?$/.test(pathname) ? <Navigate to="/admin/reservas" replace /> : <Outlet />}
+          : usuario?.panelReservas && usuario?.panelReducido && /^\/admin\/?$/.test(pathname) ? <Navigate to="/admin/reservas" replace /> : <Outlet />}
       </main>
     </div>
   );
