@@ -56,6 +56,7 @@ import MasCliente from './pages/cliente/Mas';
 import ProductosCliente from './pages/cliente/Productos';
 import LocalCliente from './pages/cliente/Local';
 import VisitasCliente from './pages/cliente/Visitas';
+import ExcluidosCliente from './pages/cliente/Excluidos';
 
 function RaizSegunSesion() {
   const { usuario, cargandoSesion } = useAuth();
@@ -123,6 +124,7 @@ function AppRoutes() {
         <Route path="mas" element={<MasCliente />} />
         <Route path="local" element={<LocalCliente />} />
         <Route path="visitas" element={<VisitasCliente />} />
+        <Route path="excluidos" element={<ExcluidosCliente />} />
       </Route>
 
       <Route
